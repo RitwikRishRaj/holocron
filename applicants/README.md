@@ -1,39 +1,53 @@
 # HOL0CRON — The Forbidden Archive
 
-A Next.js application with PostgreSQL-backed three-person registration, a cinematic SVG identity, private team recovery, collectible PNG/PDF tickets, public privacy-preserving verification, and role-based organizer operations.
+The public site for HOL0CRON: a Next.js app with PostgreSQL-backed three-person team registration, a cinematic SVG identity, private team recovery, collectible PNG/PDF tickets, and public privacy-preserving ticket verification.
+
+Organizer tools (overview, registrations, revocation, staff accounts, check-in) live in the separate admin app, [`../admin`](../admin). Both apps share one database, and **this folder owns the migrations**.
 
 ## Run locally
 
-Node 22+ and PostgreSQL 16+ recommended. Install dependencies with `npm ci`. Copy `.env.example` to `.env.local`, generate `TOKEN_SECRET` with `openssl rand -hex 32`, and set `DATABASE_URL` and `APP_ORIGIN`.
+Node 22+ and PostgreSQL 16+. Copy `.env.example` to `.env.local`, generate `TOKEN_SECRET` with `openssl rand -hex 32`, and set `DATABASE_URL` and `APP_ORIGIN`.
 
 ```sh
-npm run db:local # optional, separate terminal; real local PostgreSQL, development only
-node --env-file=.env.local --import tsx scripts/migrate.ts
+npm ci
+npm run db:local     # optional, separate terminal: a real local PostgreSQL on port 54330, development only
+npm run db:migrate   # applies migrations/NNN_*.sql in order; reads .env.local
 npm run dev
 ```
 
-Registration is deliberately closed by default. Confirm email domains and approve the displayed participation/privacy policies, then set `REGISTRATION_OPEN=true` and `POLICY_APPROVED=true`. In development these flags may be enabled for testing with synthetic data. Server environment changes require restart.
+Registration is closed by default. Confirm the email domains and approve the participation and privacy policies, then set `REGISTRATION_OPEN=true` and `POLICY_APPROVED=true`. Restart the server after changing environment variables.
 
-Revocation, staff accounts and check-in live in the separate admin app (`../admin`). It shares this database.
+## How registration works
+
+- A team of exactly three KIIT undergraduates (years 1–3) registers in four steps. The terms and privacy notice must each be opened and scrolled to the end before their boxes can be ticked.
+- There is no approval step: a team is `registered` as soon as it is saved, and its ticket is valid.
+- **Capacity is 100 teams.** The first 100 active teams, in sign-up order, are confirmed. Later teams are waitlisted: their confirmation page, ticket and verify page say so, and check-in refuses them. If a confirmed team is revoked, the next waitlisted team moves up automatically. The rule is the `team_standing` view in `migrations/005_team_standing.sql`.
+- Each ticket's QR code holds `APP_ORIGIN/verify/<token>`. Scanning it only shows the team's status; organizers check teams in from the admin app.
 
 ## Supabase
 
 Supabase is plain PostgreSQL, so only `DATABASE_URL` changes:
 
-1. In Supabase: Project Settings → Database. Copy the **transaction pooler** URI (port 6543). It works over IPv4 and handles many short-lived app connections.
-2. Download the SSL certificate on the same page and save it as `certs/supabase-ca.crt` (it is public, not a secret).
-3. Append `?sslmode=verify-full&sslrootcert=certs/supabase-ca.crt` to the URI. The path is relative to the directory the app runs in.
-4. Run the migrations once against it. `002_supabase_rls.sql` turns on row-level security with no policies, so Supabase's public anon key cannot read participant data through the Data API; the app connects as the table owner and is unaffected.
+1. In Supabase, open **Connect** and copy a pooler connection string: the **transaction pooler** (port 6543) for serverless hosts such as Vercel, or the **session pooler** (port 5432) for an always-on server.
+2. Download the SSL certificate (Project Settings → Database) and save it as `certs/supabase-ca.crt`. It is public, not a secret, and is committed.
+3. Append `?sslmode=verify-full&sslrootcert=certs/supabase-ca.crt` to the URI. The certificate path is relative to the directory the app runs in. Percent-encode special characters in the password.
+4. Run `npm run db:migrate` once. `002_supabase_rls.sql` turns on row-level security with no policies, so Supabase's public anon key cannot read participant data through the Data API; the app connects as the table owner and is unaffected.
+
+## Deploy
+
+Deploy this folder as its own project (on Vercel, set **Root Directory** to `applicants`; the admin app is a separate project with root `admin`). Set every variable from `.env.example` on the host, and `TRUST_PROXY=true` only behind a proxy that overwrites `X-Forwarded-For` (Vercel does). The `Dockerfile` copies `certs/` for container hosts. Read [deployment](docs/DEPLOYMENT.md) and [security](docs/SECURITY.md) before launch.
+
+## Checks
 
 ```sh
 npm run typecheck
 npm test
 npm run build
-# Against a running server and a disposable test database:
+# Against a running server and a disposable test database (never the live one):
 node --env-file=.env.test --import tsx node_modules/@playwright/test/cli.js test
 ```
 
-Read [deployment](docs/DEPLOYMENT.md), [testing](docs/TESTING.md), [API](docs/API.md), and [security](docs/SECURITY.md) before launch. Never point integration tests at the live database.
+More detail: [database](docs/DATABASE.md), [API](docs/API.md), [tickets](docs/TICKETING.md), [testing](docs/TESTING.md), [architecture](docs/ARCHITECTURE.md).
 
 ## Event facts and outstanding configuration
 
@@ -41,4 +55,4 @@ Read [deployment](docs/DEPLOYMENT.md), [testing](docs/TESTING.md), [API](docs/AP
 
 The preloader uses the user-supplied recording of the Dribbble animation, inspected locally and trimmed to the cockpit approach with a glass-mask zoom into the live landing page. Its optimized media is self-hosted in `public/media`. The landing-page emblem and ticket geometry are original; the ticket reference remains based on the supplied creative description.
 
-The homepage now includes the native interactive Holocron from `holocron-web.zip`. See [3D integration and validation](docs/HOLOCRON_3D_INTEGRATION.md) for architecture, fallback regeneration, accessibility, performance controls and remaining browser checks.
+The homepage includes the native interactive Holocron from `holocron-web.zip`. See [3D integration and validation](docs/HOLOCRON_3D_INTEGRATION.md) for architecture, fallback regeneration, accessibility, performance controls and remaining browser checks.
