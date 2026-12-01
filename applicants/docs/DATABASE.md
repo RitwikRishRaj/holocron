@@ -1,0 +1,13 @@
+# Database
+
+Authoritative schema: `migrations/001_initial.sql`. `scripts/migrate.ts` applies every `migrations/NNN_*.sql` not yet recorded, in order, in one transaction under an advisory lock. Never modify an applied migration in production: add the next numbered file. `002` enables RLS for Supabase; `003` switches staff accounts to username + PIN with hybrid roles; `004` folds consents, tickets and check-ins into `teams` and drops the approval step. `005` adds the `team_standing` view: the first 100 active teams in sign-up order are confirmed, later ones are waitlisted (derived on read, so a revocation promotes the next team).
+
+- teams: UUID primary identity (also the QR seed), random public ID, name, status (registered/revoked), credential hash, idempotency hash, payload hash, consent (six declarations, policy versions, time), ticket hash, check-in time and organizer, timestamps.
+- participants: team name (kept equal to the team's by a composite foreign key), positions 0–2, leader iff position 0, eligibility year 1–3, contact data, active membership. Deferred constraint triggers require three members per team at commit.
+- admin_users/admin_sessions: generated username, scrypt PIN digest, roles array (superadmin/admin/evaluator/receptionist, at most one superadmin), active status; hashed expiring session tokens.
+- registration_audit_events: no participant payloads, action and actor IDs.
+- rate_limits: atomic fixed-window counters shared by all instances.
+
+Partial unique indexes cover normalized team name, roll, and email for active registrations. Name normalization: NFKC, trim, whitespace collapse, lowercase. Email: trim and lowercase; roll: trim and uppercase. Revocation atomically releases participant constraints and the team name. Revoked tickets remain revoked; new registrations receive new IDs. No self-service cancellation is exposed.
+
+A roster deletion without team deletion fails the deferred constraint. Retention deletion deletes teams (cascading private records); audit team references become null. Preserve or anonymize actor audit records according to approved policy. Backup retention must match the published privacy policy.
