@@ -22,7 +22,7 @@ export type Team = {
   public_registration_id: string;
   team_name: string;
   status: string;
-  /** Beyond the first 100 active teams (migrations/005_team_standing.sql). */
+  /** Beyond the first 100 active teams and not admitted by hand (team_standing view, migration 006). */
   waitlisted: boolean;
   created_at: string;
   checked_in_at: string | null;

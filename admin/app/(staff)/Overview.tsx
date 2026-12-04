@@ -7,7 +7,7 @@ import {
   RANGES,
   RevenueChart,
 } from "@/components/ui/app-dashboard-shell";
-import { Badge, PageHeader } from "@/components/ui/page";
+import { PageHeader } from "@/components/ui/page";
 import { autoRange, buildSeries, type Daily } from "@/lib/overview";
 
 const count = new Intl.NumberFormat("en-IN");
@@ -22,6 +22,8 @@ export function Overview({
   cap,
   confirmed,
   waitlisted,
+  submitted,
+  scored,
 }: {
   daily: Daily;
   today: string;
@@ -29,6 +31,8 @@ export function Overview({
   cap: number;
   confirmed: number;
   waitlisted: number;
+  submitted: number;
+  scored: number;
 }) {
   // The range follows the data (first registration to today); there is no range picker.
   const { range, series } = useMemo(() => {
@@ -79,11 +83,24 @@ export function Overview({
             <FileUp aria-hidden="true" className="size-3.5" />
             Submissions
           </h3>
-          <p className="mt-3 text-[26px] font-semibold leading-none tracking-[-0.03em] text-[color:var(--bjork-text-faint)]">
-            —
+          <p className="mt-3 text-[26px] font-semibold leading-none tracking-[-0.03em] tabular-nums">
+            {fmt(submitted)}
           </p>
-          <p className="mt-auto pt-3">
-            <Badge>Coming soon</Badge>
+          <div
+            role="meter"
+            aria-label="Submissions scored"
+            aria-valuemin={0}
+            aria-valuemax={submitted}
+            aria-valuenow={scored}
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--bjork-surface-active)]"
+          >
+            <div
+              className="h-full rounded-full bg-[var(--blk-success)]"
+              style={{ width: `${submitted ? (scored / submitted) * 100 : 0}%` }}
+            />
+          </div>
+          <p className="mt-2 text-[12px] tabular-nums text-[color:var(--bjork-text-muted)]">
+            {fmt(scored)} scored · {fmt(submitted - scored)} awaiting evaluation
           </p>
         </article>
       </section>

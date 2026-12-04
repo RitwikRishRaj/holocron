@@ -28,6 +28,7 @@ import * as ops from "../lib/ops";
 import { currentStaff, logIn, logOut } from "../lib/session";
 import { hash, passwordHash, passwordMatches } from "../lib/crypto";
 import { can, tokenFrom } from "../lib/roles";
+import { CRITERIA, MAX, categoryTotals, classify } from "../lib/rubric";
 
 const engine = (db as unknown as { $client: { exec(s: string): Promise<unknown>; close(): Promise<void> } }).$client;
 const MIGRATIONS = "../applicants/migrations";
@@ -101,12 +102,10 @@ describe("staff", () => {
     expect(row.roles).toEqual(["evaluator", "receptionist"]);
     expect(passwordMatches(pin, row.password_hash)).toBe(true);
   });
-  it("never changes or removes the superadmin, and allows only one", async () => {
+  it("never changes or removes a superadmin, and allows several", async () => {
     await expect(ops.setRoles(superId, ["receptionist"])).rejects.toBeInstanceOf(ops.Refused);
     await expect(ops.removeStaff(superId)).rejects.toBeInstanceOf(ops.Refused);
-    await expect(
-      db.execute(sql`INSERT INTO admin_users(id,username,password_hash,roles) VALUES(${randomUUID()},'boss2','x','{superadmin}')`),
-    ).rejects.toThrow();
+    await db.execute(sql`INSERT INTO admin_users(id,username,password_hash,roles) VALUES(${randomUUID()},'boss2','x','{superadmin}')`);
     await expect(
       db.execute(sql`INSERT INTO admin_users(id,username,password_hash,roles) VALUES(${randomUUID()},'odd','x','{janitor}')`),
     ).rejects.toThrow();
@@ -117,9 +116,14 @@ describe("staff", () => {
     const me = (await currentStaff())!;
     await ops.setRoles(me.id, ["receptionist"]);
     expect((await currentStaff())!.roles).toEqual(["receptionist"]);
+    const ticket = await seedTeam();
+    await ops.checkIn(ticket.token, me.id);
     await ops.removeStaff(me.id);
     expect(await currentStaff()).toBeUndefined();
     expect(await logIn(username, pin)).toBe(false);
+    // The row is gone; the check-in it made keeps its time.
+    expect((await db.execute(sql`SELECT 1 FROM admin_users WHERE id=${me.id}`)).rows).toHaveLength(0);
+    expect((await ops.inspectTicket(ticket.token)).status).toBe("already_checked_in");
   });
 });
 
@@ -178,5 +182,121 @@ describe("waitlist", () => {
     await ops.revoke(firstConfirmed.publicId, superId);
     expect((await ops.inspectTicket(last.token)).status).toBe("valid");
     expect(await ops.listRegistrations("", "waitlisted")).toHaveLength(0);
+    // A superadmin admits a waitlisted team on top of the cap without bumping anyone.
+    const extra = await seedTeam(), next = await seedTeam();
+    await expect(ops.admit(last.publicId, superId)).rejects.toThrow("not on the waitlist");
+    await ops.admit(next.publicId, superId);
+    expect((await ops.inspectTicket(next.token)).status).toBe("valid");
+    expect((await ops.inspectTicket(extra.token)).status).toBe("waitlisted");
+    expect((await ops.inspectTicket(last.token)).status).toBe("valid");
+    // Deleting removes the team and its members.
+    await ops.deleteTeam(extra.publicId, superId);
+    expect((await ops.inspectTicket(extra.token)).status).toBe("invalid");
+    expect(await ops.teamDetail(extra.publicId, superId)).toBeUndefined();
+    await expect(ops.deleteTeam(extra.publicId, superId)).rejects.toThrow("not found");
   }, 60000);
+});
+
+describe("evaluation", () => {
+  it("follows the rubric's totals and classification bands", () => {
+    expect([CRITERIA.length, MAX]).toEqual([18, 90]);
+    expect([90, 81, 80, 72, 63, 54, 45, 44, 0].map(classify)).toEqual([
+      "Exceptional", "Exceptional", "Excellent", "Excellent", "Strong", "Good", "Average", "Needs improvement", "Needs improvement",
+    ]);
+    expect(categoryTotals([...Array(15).fill(5), 1, 2, 3])).toEqual([15, 15, 15, 15, 15, 6]);
+  });
+  const submit = async () => {
+    const t = await seedTeam();
+    await db.execute(
+      sql`UPDATE teams SET repo_url='https://github.com/a/b',live_url='https://b.example',submitted_at=clock_timestamp(),submission_no=nextval('submission_no_seq') WHERE public_registration_id=${t.publicId}`,
+    );
+    return ((await db.execute(sql`SELECT submission_no FROM teams WHERE public_registration_id=${t.publicId}`)).rows[0] as { submission_no: number }).submission_no;
+  };
+  const evaluator = async () => {
+    const id = randomUUID();
+    await db.execute(sql`INSERT INTO admin_users(id,username,password_hash,roles) VALUES(${id},${"ev-" + id.slice(0, 8)},'x','{evaluator}')`);
+    return id;
+  };
+  const sheet = { scores: Array(18).fill(4), compliance: "pass" as const, notes: "" };
+  // Every evaluator's unscored queue is within one of every other, and no pending work is unassigned.
+  async function expectBalanced() {
+    await ops.balance();
+    const subs = (await ops.listSubmissions(true)).filter((s) => !s.evaluated_at);
+    const sizes = (await ops.listEvaluators()).map((e) => subs.filter((s) => s.evaluator_id === e.id).length);
+    expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+    expect(subs.filter((s) => !s.evaluator_id)).toEqual([]);
+    return subs;
+  }
+
+  it("deals submissions evenly and keeps queues within one through scoring and staff changes", async () => {
+    const evs = [await evaluator(), await evaluator()];
+    for (let i = 0; i < 7; i++) await submit();
+    await expectBalanced();
+    // Randomised operations; the invariant must hold after each one.
+    let seed = 7;
+    const rand = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) % n);
+    for (let step = 0; step < 40; step++) {
+      const op = rand(4);
+      if (op === 0) await submit();
+      else if (op === 1) evs.push(await evaluator());
+      else if (op === 2 && evs.length > 1) await ops.removeStaff(evs.splice(rand(evs.length), 1)[0]);
+      else {
+        const pending = (await ops.listSubmissions(true)).filter((s) => !s.evaluated_at && s.evaluator_id);
+        if (pending.length) {
+          const p = pending[rand(pending.length)];
+          await ops.saveEvaluation(p.submission_no, p.evaluator_id!, sheet);
+        }
+      }
+      await expectBalanced();
+    }
+  }, 60000);
+
+  it("moves the fewest submissions: a settled set of queues stays put", async () => {
+    const before = (await expectBalanced()).map((s) => [s.submission_no, s.evaluator_id]);
+    const after = (await expectBalanced()).map((s) => [s.submission_no, s.evaluator_id]);
+    expect(after).toEqual(before);
+  });
+
+  it("lets anyone score unscored work but only its own evaluator edit it", async () => {
+    const [a, b] = [await evaluator(), await evaluator()];
+    const id = await submit();
+    await expectBalanced();
+    await ops.saveEvaluation(id, a, sheet); // whoever holds it, a may score it
+    await expect(ops.saveEvaluation(id, b, sheet)).rejects.toThrow("already scored");
+    await ops.saveEvaluation(id, a, { ...sheet, scores: Array(18).fill(5), notes: "Strong demo" });
+    const row = (await ops.listSubmissions(true)).find((s) => s.submission_no === id)!;
+    expect(row).toMatchObject({ evaluator_id: a, scores: Array(18).fill(5), compliance: "pass", eval_notes: "Strong demo" });
+    await expect(
+      db.execute(sql`UPDATE teams SET scores='{6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}' WHERE submission_no=${id}`),
+    ).rejects.toThrow();
+  });
+
+  it("shows evaluators only submission numbers; admins see names and codes", async () => {
+    const no = await submit();
+    const hidden = (await ops.listSubmissions(false)).find((s) => s.submission_no === no)!;
+    expect([hidden.team_name, hidden.public_registration_id]).toEqual([null, null]);
+    const shown = (await ops.listSubmissions(true)).find((s) => s.submission_no === no)!;
+    expect(shown.team_name).toMatch(/^Crew /);
+    expect(shown.public_registration_id).toMatch(/^HL-/);
+  });
+
+  it("lets admins and superadmins opt in and out of evaluating, and no one else", async () => {
+    const roles = async (id: string) =>
+      ((await db.execute(sql`SELECT roles FROM admin_users WHERE id=${id}`)).rows[0] as { roles: string[] }).roles;
+    await ops.setEvaluating(superId, true);
+    await ops.setEvaluating(superId, true); // idempotent
+    expect(await roles(superId)).toEqual(["superadmin", "evaluator"]);
+    const no = await submit();
+    await expectBalanced();
+    expect((await ops.listEvaluators()).some((e) => e.id === superId)).toBe(true);
+    await ops.setEvaluating(superId, false);
+    expect(await roles(superId)).toEqual(["superadmin"]);
+    // Their unscored work goes back to the others.
+    const held = (await expectBalanced()).find((s) => s.submission_no === no)!;
+    expect(held.evaluator_id).not.toBe(superId);
+    const desk = randomUUID();
+    await db.execute(sql`INSERT INTO admin_users(id,username,password_hash,roles) VALUES(${desk},${"rx-" + desk.slice(0, 8)},'x','{receptionist}')`);
+    await ops.setEvaluating(desk, true);
+    expect(await roles(desk)).toEqual(["receptionist"]);
+  });
 });

@@ -21,8 +21,9 @@ Registration is closed by default. Confirm the email domains and approve the par
 
 - A team of exactly three KIIT undergraduates (years 1–3) registers in four steps. The terms and privacy notice must each be opened and scrolled to the end before their boxes can be ticked.
 - There is no approval step: a team is `registered` as soon as it is saved, and its ticket is valid.
-- **Capacity is 100 teams.** The first 100 active teams, in sign-up order, are confirmed. Later teams are waitlisted: their confirmation page, ticket and verify page say so, and check-in refuses them. If a confirmed team is revoked, the next waitlisted team moves up automatically. The rule is the `team_standing` view in `migrations/005_team_standing.sql`.
+- **Capacity is 100 teams.** The first 100 active teams, in sign-up order, are confirmed. Later teams are waitlisted: their confirmation page, ticket and verify page say so, and check-in refuses them. If a confirmed team is revoked, the next waitlisted team moves up automatically. A superadmin can also admit any waitlisted team by hand, on top of the cap. The rule is the `team_standing` view (`migrations/006_superadmins_admit_delete.sql`).
 - Each ticket's QR code holds `APP_ORIGIN/verify/<token>`. Scanning it only shows the team's status; organizers check teams in from the admin app.
+- Project submission is at `/submit`: the team code (`HL-…`) is checked first, then a GitHub repository and a live URL are both required. Links can be replaced until the project is scored. Set `SUBMISSIONS_OPEN=true` to open it and back to `false` at the deadline.
 
 ## Supabase
 

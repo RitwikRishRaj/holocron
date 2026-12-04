@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db, rows, sql } from "./db";
 import { hash, newPin, passwordHash } from "./crypto";
 import type { Role } from "./roles";
+import type { Compliance } from "./rubric";
 
 // A refusal the UI may show verbatim; anything else is an unexpected failure.
 export class Refused extends Error {}
@@ -15,7 +16,6 @@ export const listStaff = () =>
 
 export async function createStaff(username: string, roles: Role[]) {
   const pin = newPin();
-  // Removed accounts keep their row (check-ins reference it), so their name stays taken too.
   const inserted = await rows(
     sql`INSERT INTO admin_users(id,username,password_hash,roles) VALUES(${randomUUID()},${username},${passwordHash(pin)},${sql.param(roles)}::text[]) ON CONFLICT(username) DO NOTHING RETURNING id`,
   );
@@ -31,21 +31,17 @@ export async function setRoles(id: string, roles: Role[]) {
   if (!updated.length) throw new Refused("This account cannot be changed.");
 }
 
+// Deletes the row; sessions cascade and check-ins keep their time (migration 006).
 export async function removeStaff(id: string) {
-  // Deactivate rather than delete: check-ins and audit events reference the account.
-  await db.transaction(async (tx) => {
-    const removed = await tx.execute(
-      sql`UPDATE admin_users SET active=false WHERE id=${id} AND active AND NOT 'superadmin'=ANY(roles) RETURNING id`,
-    );
-    if (!removed.rows.length)
-      throw new Refused("This account cannot be removed.");
-    await tx.execute(sql`DELETE FROM admin_sessions WHERE admin_id=${id}`);
-  });
+  const removed = await rows(
+    sql`DELETE FROM admin_users WHERE id=${id} AND NOT 'superadmin'=ANY(roles) RETURNING id`,
+  );
+  if (!removed.length) throw new Refused("This account cannot be removed.");
 }
 
 /* -------------------------------------------------------- registrations -- */
 
-// Display only: the rule itself lives in the team_standing view (applicants/migrations/005), shared by both apps.
+// Display only: the rule itself lives in the team_standing view (applicants/migrations/006), shared by both apps.
 export const WAITLIST_CAP = 100;
 const ranked = sql`(SELECT t.*, s.waitlisted FROM teams t JOIN team_standing s USING (id))`;
 
@@ -75,8 +71,8 @@ export const listRegistrations = (search: string, filter: string) =>
 
 export async function teamDetail(publicId: string, actorId: string) {
   const team = (
-    await rows<{ id: string; team_name: string; status: string }>(
-      sql`SELECT id,team_name,status FROM teams WHERE public_registration_id=${publicId}`,
+    await rows<{ id: string; team_name: string; status: string; waitlisted: boolean }>(
+      sql`SELECT id,team_name,status,waitlisted FROM ${ranked} t WHERE public_registration_id=${publicId}`,
     )
   )[0];
   if (!team) return;
@@ -112,6 +108,30 @@ export async function revoke(publicId: string, actorId: string) {
       sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${locked.id},'revoke','organizer',${actorId})`,
     );
   });
+}
+
+// Superadmin only (checked in the action). Admitted teams are confirmed on top of the cap.
+export async function admit(publicId: string, actorId: string) {
+  const row = (
+    await rows<{ id: string }>(
+      sql`UPDATE teams SET admitted=true,updated_at=now() WHERE public_registration_id=${publicId} AND id IN (SELECT id FROM team_standing WHERE waitlisted) RETURNING id`,
+    )
+  )[0];
+  if (!row) throw new Refused("This team is not on the waitlist.");
+  await db.execute(
+    sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${row.id},'admitted_from_waitlist','organizer',${actorId})`,
+  );
+}
+
+// Superadmin only. Members cascade; the audit trail keeps the event with team_id NULL.
+export async function deleteTeam(publicId: string, actorId: string) {
+  const row = (
+    await rows<{ id: string }>(sql`DELETE FROM teams WHERE public_registration_id=${publicId} RETURNING id`)
+  )[0];
+  if (!row) throw new Refused("Team not found.");
+  await db.execute(
+    sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},NULL,'team_deleted','organizer',${actorId})`,
+  );
 }
 
 /* ------------------------------------------------------------- check-in -- */
@@ -171,6 +191,70 @@ export async function checkIn(token: string, actorId: string) {
   );
 }
 
+/* ----------------------------------------------------------- evaluation -- */
+
+// Rebalances every evaluator's queue (applicants/migrations/007). Idempotent; serialised in SQL.
+export const balance = () => db.execute(sql`SELECT balance_evaluations()`);
+
+export type Submission = {
+  submission_no: number;
+  /** null unless revealed: evaluators who are not admins see only the number. */
+  public_registration_id: string | null;
+  team_name: string | null;
+  repo_url: string;
+  live_url: string;
+  submitted_at: string;
+  evaluator_id: string | null;
+  evaluator: string | null;
+  scores: number[] | null;
+  compliance: Compliance;
+  eval_notes: string | null;
+  evaluated_at: string | null;
+};
+
+// Every live submission, oldest first: that is also each evaluator's queue order.
+// Names are withheld in SQL, so they never reach a non-admin's page or browser.
+export const listSubmissions = (reveal: boolean) =>
+  rows<Submission>(
+    sql`SELECT t.submission_no,CASE WHEN ${reveal} THEN t.public_registration_id END AS public_registration_id,CASE WHEN ${reveal} THEN t.team_name END AS team_name,t.repo_url,t.live_url,t.submitted_at,t.evaluator_id,u.username AS evaluator,t.scores,t.compliance,t.eval_notes,t.evaluated_at
+      FROM teams t LEFT JOIN admin_users u ON u.id=t.evaluator_id
+      WHERE t.status='registered' AND t.submitted_at IS NOT NULL ORDER BY t.submitted_at,t.id`,
+  );
+
+export const listEvaluators = () =>
+  rows<{ id: string; username: string }>(
+    sql`SELECT id,username FROM admin_users WHERE active AND 'evaluator'=ANY(roles) ORDER BY username`,
+  );
+
+// An evaluator may score anything still unscored (so work moved off their queue mid-sheet is not lost)
+// and may edit only their own scores afterwards.
+export async function saveEvaluation(
+  submissionNo: number,
+  actorId: string,
+  data: { scores: number[]; compliance: Compliance; notes: string },
+) {
+  await db.transaction(async (tx) => {
+    const row = (
+      await tx.execute(
+        sql`UPDATE teams SET scores=${sql.param(data.scores)}::smallint[],compliance=${data.compliance},eval_notes=${data.notes || null},evaluated_at=now(),evaluator_id=${actorId}
+          WHERE submission_no=${submissionNo} AND status='registered' AND (evaluated_at IS NULL OR evaluator_id=${actorId}) RETURNING id`,
+      )
+    ).rows[0] as { id: string } | undefined;
+    if (!row) throw new Refused("Another evaluator has already scored this project.");
+    await tx.execute(
+      sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${row.id},'evaluated','organizer',${actorId})`,
+    );
+  });
+}
+
+// Admins and superadmins evaluate only when they opt in: it adds or removes their own evaluator role.
+export async function setEvaluating(id: string, on: boolean) {
+  await db.execute(
+    sql`UPDATE admin_users SET roles=array_remove(roles,'evaluator') || CASE WHEN ${on} THEN ARRAY['evaluator'] ELSE ARRAY[]::text[] END
+      WHERE id=${id} AND active AND roles && ARRAY['admin','superadmin']`,
+  );
+}
+
 /* ------------------------------------------------------------- overview -- */
 
 // Event days are counted in IST; aggregate counts only, no participant details.
@@ -189,8 +273,9 @@ export async function overview() {
     rows<{ academic_year: number; n: number }>(
       sql`SELECT academic_year, count(*)::int AS n FROM participants WHERE active GROUP BY 1 ORDER BY 1`,
     ),
-    rows<{ confirmed: number; waitlisted: number }>(
-      sql`SELECT count(*) FILTER (WHERE status='registered' AND NOT waitlisted)::int AS confirmed, count(*) FILTER (WHERE waitlisted)::int AS waitlisted FROM ${ranked} t`,
+    rows<{ confirmed: number; waitlisted: number; submitted: number; scored: number }>(
+      sql`SELECT count(*) FILTER (WHERE status='registered' AND NOT waitlisted)::int AS confirmed, count(*) FILTER (WHERE waitlisted)::int AS waitlisted,
+        count(*) FILTER (WHERE status='registered' AND submitted_at IS NOT NULL)::int AS submitted, count(*) FILTER (WHERE status='registered' AND evaluated_at IS NOT NULL)::int AS scored FROM ${ranked} t`,
     ),
   ]);
   const today = (

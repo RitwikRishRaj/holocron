@@ -189,3 +189,38 @@ it("reports valid, already-checked-in, revoked, and invalid ticket states", asyn
     "invalid",
   );
 });
+it("checks the team code before taking a submission, validates links and locks after scoring", async () => {
+  const r = await register();
+  const links = { code: r.id, repoUrl: "https://github.com/crew/holo.git/", liveUrl: "https://holo.example.app" };
+  expect((await call("submissions/check", { code: r.id })).status).toBe(403); // closed by default
+  process.env.SUBMISSIONS_OPEN = "true";
+  try {
+    expect((await call("submissions/check", { code: "HL-000000000000" })).status).toBe(404);
+    const check = await call("submissions/check", { code: r.id.toLowerCase() });
+    expect(await check.json()).toEqual({ teamName: r.input.teamName, submittedAt: null });
+    const bad = await call("submissions", { ...links, repoUrl: "https://gitlab.com/crew/holo" });
+    expect(bad.status).toBe(422);
+    expect((await bad.json()).error.message).toContain("GitHub repository");
+    expect((await call("submissions", { ...links, liveUrl: "javascript:alert(1)" })).status).toBe(422);
+    const number = async () =>
+      ((await db.execute(sql`SELECT submission_no FROM teams WHERE public_registration_id=${r.id}`)).rows[0] as { submission_no: number | null }).submission_no;
+    expect(await number()).toBeNull();
+    const first = await (await call("submissions", links)).json();
+    expect(first.updated).toBe(false);
+    const assigned = await number();
+    expect(assigned).toBeGreaterThan(0);
+    const again = await (await call("submissions", links)).json();
+    expect(again.updated).toBe(true);
+    expect(await number()).toBe(assigned); // the anonymous number never changes
+    const [row] = (await db.execute(sql`SELECT repo_url,live_url FROM teams WHERE public_registration_id=${r.id}`)).rows;
+    expect(row).toEqual({ repo_url: "https://github.com/crew/holo", live_url: "https://holo.example.app" });
+    await db.execute(
+      sql`UPDATE teams SET scores=${sql.param(Array(18).fill(3))}::smallint[],evaluated_at=now() WHERE public_registration_id=${r.id}`,
+    );
+    expect((await call("submissions", links)).status).toBe(409);
+    await db.execute(sql`UPDATE teams SET status='revoked' WHERE public_registration_id=${r.id}`);
+    expect((await call("submissions/check", { code: r.id })).status).toBe(403);
+  } finally {
+    delete process.env.SUBMISSIONS_OPEN;
+  }
+});

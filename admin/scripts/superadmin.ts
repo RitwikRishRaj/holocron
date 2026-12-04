@@ -1,5 +1,5 @@
-// Creates the single superadmin, or resets its username and PIN when it exists.
-// Usage: npm run superadmin -- <username>
+// Creates a superadmin, or makes an existing account a superadmin, with a fresh PIN.
+// Rerun to reset a lost PIN. Usage: npm run superadmin -- <username>
 import { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import { newPin, passwordHash } from "../lib/crypto";
@@ -12,21 +12,16 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const client = await pool.connect();
 try {
   await client.query("BEGIN");
-  const reset = await client.query(
-    "UPDATE admin_users SET username=$1,password_hash=$2,active=true WHERE 'superadmin'=ANY(roles) RETURNING id",
-    [username, passwordHash(pin)],
+  const { rows } = await client.query(
+    `INSERT INTO admin_users(id,username,password_hash,roles) VALUES($1,$2,$3,'{superadmin}')
+     ON CONFLICT(username) DO UPDATE SET password_hash=EXCLUDED.password_hash,roles='{superadmin}',active=true
+     RETURNING id,(xmax<>0) AS existed`,
+    [randomUUID(), username, passwordHash(pin)],
   );
-  if (reset.rowCount)
-    await client.query("DELETE FROM admin_sessions WHERE admin_id=$1", [
-      reset.rows[0].id,
-    ]);
-  else
-    await client.query(
-      "INSERT INTO admin_users(id,username,password_hash,roles) VALUES($1,$2,$3,'{superadmin}')",
-      [randomUUID(), username, passwordHash(pin)],
-    );
+  // A new PIN ends the account's old sessions.
+  await client.query("DELETE FROM admin_sessions WHERE admin_id=$1", [rows[0].id]);
   await client.query("COMMIT");
-  console.log(`Superadmin ${reset.rowCount ? "reset" : "created"}: ${username} / PIN ${pin}`);
+  console.log(`Superadmin ${rows[0].existed ? "updated" : "created"}: ${username} / PIN ${pin}`);
 } catch (e) {
   await client.query("ROLLBACK");
   throw e;

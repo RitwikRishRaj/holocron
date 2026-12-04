@@ -6,7 +6,7 @@ Staff app for HOL0CRON. It shares the database of `../applicants`, and migration
 npm ci
 cp .env.example .env.local            # same DATABASE_URL as applicants
 (cd ../applicants && npm run db:migrate)
-node --env-file=.env.local --import tsx scripts/superadmin.ts <your-name>   # prints your 6-digit PIN; rerun to reset it
+node --env-file=.env.local --import tsx scripts/superadmin.ts <your-name>   # creates or promotes that account and prints a new 6-digit PIN; rerun to reset it
 npm run dev                            # http://localhost:3001
 npm test
 ```
@@ -15,7 +15,7 @@ Sign in with the username and the 6-digit PIN.
 
 | Role | Sees |
 | --- | --- |
-| superadmin (one, created only by the script, cannot be changed or removed from the UI) | everything |
+| superadmin (any number, created or promoted only by the script, cannot be changed or removed from the UI) | everything, plus admitting a team from the waitlist and deleting a team |
 | admin | everything: staff accounts and roles, registrations (view, export, revoke), evaluation, check-in |
 | evaluator | overview, evaluation, leaderboard |
 | receptionist | overview, check-in (camera QR scan) |
@@ -30,4 +30,6 @@ The camera needs HTTPS on phones (`localhost` is exempt). For testing on a phone
 
 Tailwind CSS 4 with a shadcn layout (`components.json`, `components/ui`, `lib/utils.ts`). The dashboard chrome is `components/ui/app-dashboard-shell.tsx` (sidebar, drawer on narrow screens, KPI cards, chart); `app-dashboard-shell-utils/app-block-kit.tsx` holds its primitives. Colours are the `--bjork-*` / `--blk-*` tokens in `app/globals.css` and are independent of the applicants site. Fonts: Geist, Geist Mono, Instrument Serif (headings).
 
-Capacity: the first 100 active teams (sign-up order) are confirmed; later teams are waitlisted and check-in refuses them. Revoking a confirmed team promotes the next one. The rule lives in the `team_standing` view (`../applicants/migrations/005_team_standing.sql`); to change the cap, add a migration that replaces the view and update `WAITLIST_CAP` in `lib/ops.ts` (display text).
+Capacity: the first 100 active teams (sign-up order) are confirmed; later teams are waitlisted and check-in refuses them. Revoking a confirmed team promotes the next one; a superadmin can also admit a waitlisted team by hand, on top of the cap. The rule lives in the `team_standing` view (latest: `../applicants/migrations/006_superadmins_admit_delete.sql`); to change the cap, add a migration that replaces the view and update `WAITLIST_CAP` in `lib/ops.ts` (display text).
+
+Evaluation: each submitted project is scored once on the HOLOCRON 2027 rubric (`lib/rubric.ts`: 6 categories x 3 criteria, 0-5 each, 90 max, plus a separate anti-cheating compliance result and notes). Submissions are dealt to accounts with the evaluator role so every unscored queue stays within one of every other, moving as few as possible; the rule is the `balance_evaluations()` function in `../applicants/migrations/007_submissions_evaluation.sql`, run after each submission and whenever the Evaluation page loads. Evaluators who are not admins see submissions only by number (`teams.submission_no`, migration 008); team names and codes are withheld in SQL, including on the Leaderboard. Admins and superadmins see names and get a queue only after switching on "I'm evaluating" on the Evaluation page (it adds or removes their own evaluator role; switching off hands their unscored work back). An evaluator may score any unscored project (so work moved off their queue mid-sheet still saves) and edit only their own scores. The Leaderboard ranks scored teams; equal totals share a rank.

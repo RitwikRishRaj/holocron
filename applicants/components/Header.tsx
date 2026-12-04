@@ -10,6 +10,7 @@ export function Header() {
         <Link href="/#mission">The mission</Link>
         <Link href="/#domains">Challenge domains</Link>
         <Link href="/#brief">Mission brief</Link>
+        <Link href="/submit">Submit project</Link>
       </nav>
       <Link href="/register" className="header-cta">
         Join the archive <span>↗</span>

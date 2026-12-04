@@ -16,6 +16,7 @@ import {
   verifyTicket,
 } from "@/lib/registrations";
 import { ticketPdf, ticketPng, ticketSvg } from "@/lib/tickets";
+import { parse, submissionTeam, submitProject, teamCode } from "@/lib/submissions";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const json = (value: unknown, status = 200) =>
@@ -40,6 +41,18 @@ async function handle(req: Request, ctx: Context) {
         ),
         201,
       );
+    }
+    if (p.startsWith("submissions") && method === "POST") {
+      if (process.env.SUBMISSIONS_OPEN !== "true")
+        throw new ApiError(403, "CLOSED", "Project submissions are not open.");
+      // Generous per IP: every team submits from the venue Wi-Fi near the deadline.
+      await throttle(req, "submission", 300);
+      const input = await body(req);
+      if (p === "submissions/check") {
+        const team = await submissionTeam(parse(teamCode, input?.code));
+        return json({ teamName: team.team_name, submittedAt: team.submitted_at });
+      }
+      if (p === "submissions") return json(await submitProject(input));
     }
     if (p === "registrations/recover" && method === "POST") {
       await throttle(req, "recover", 10);

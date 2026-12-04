@@ -5,7 +5,7 @@ import { can } from "@/lib/roles";
 import { FILTERS, WAITLIST_CAP, listRegistrations, teamDetail } from "@/lib/ops";
 import { Badge, PageHeader, Panel, td, th } from "@/components/ui/page";
 import { fieldClass } from "@/components/ui/app-dashboard-shell-utils/app-block-kit";
-import { RevokeButton } from "./RevokeButton";
+import { TeamActions } from "./TeamActions";
 
 const FILTER_LABEL: Record<(typeof FILTERS)[number], string> = {
   confirmed: "Confirmed",
@@ -29,6 +29,7 @@ export default async function Registrations({
 }) {
   const me = await currentStaff();
   if (!me || !can(me.roles, "/registrations")) return null;
+  const superadmin = me.roles.includes("superadmin");
   const params = await searchParams;
   const one = (k: string) => String(params[k] ?? "").slice(0, 100);
   const search = one("search"),
@@ -44,7 +45,7 @@ export default async function Registrations({
         title="Registrations"
         description={
           <>
-            Every team that has registered. Open a team to see its members or revoke it. The first{" "}
+            Every team that has registered. Open a team to see its members or revoke it{superadmin ? ", admit it from the waitlist or delete it" : ""}. The first{" "}
             {WAITLIST_CAP} teams are confirmed; later teams are waitlisted.
             <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
               {YEAR.map((y) => (
@@ -76,7 +77,9 @@ export default async function Registrations({
               </h2>
               <p className="mt-1 flex items-center gap-2 font-mono text-[12px] text-[color:var(--bjork-text-muted)]">
                 {one("team")}
-                <Badge tone={team.status === "revoked" ? "error" : "success"}>{team.status}</Badge>
+                <Badge tone={team.status === "revoked" ? "error" : team.waitlisted ? "warning" : "success"}>
+                  {team.status === "revoked" ? "Revoked" : team.waitlisted ? "Waitlisted" : "Confirmed"}
+                </Badge>
               </p>
             </div>
             <Link
@@ -108,11 +111,16 @@ export default async function Registrations({
               </li>
             ))}
           </ul>
-          {team.status !== "revoked" && (
-            <div className="mt-4">
-              <RevokeButton id={one("team")} />
-            </div>
-          )}
+          <div className="mt-4">
+            <TeamActions
+              id={one("team")}
+              actions={[
+                ...(superadmin && team.waitlisted ? (["admit"] as const) : []),
+                ...(team.status !== "revoked" ? (["revoke"] as const) : []),
+                ...(superadmin ? (["delete"] as const) : []),
+              ]}
+            />
+          </div>
         </Panel>
       )}
 
