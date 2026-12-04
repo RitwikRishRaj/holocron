@@ -106,7 +106,8 @@ export function ScoreSheet({ submission: s, editable }: { submission: Submission
                           key={n}
                           title={label}
                           className={cn(
-                            "grid size-9 place-items-center rounded-[8px] border border-[color:var(--bjork-border)] font-mono text-[13px] tabular-nums transition-[background-color,color,border-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] has-focus-visible:outline-2 has-focus-visible:outline-[color:var(--bjork-accent)]",
+                            // relative: the visually hidden radio must scroll with <main>, or focusing it scrolls the whole shell.
+                            "relative grid size-9 place-items-center rounded-[8px] border border-[color:var(--bjork-border)] font-mono text-[13px] tabular-nums transition-[background-color,color,border-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] has-focus-visible:outline-2 has-focus-visible:outline-[color:var(--bjork-accent)]",
                             editable ? "cursor-pointer hover:bg-[var(--bjork-surface-hover)] active:scale-[0.96]" : "opacity-60",
                             scores[i] === n &&
                               "border-[color:var(--bjork-text)] bg-[var(--bjork-text)] text-[color:var(--bjork-inverted-text)] opacity-100 hover:bg-[var(--bjork-text)]",
