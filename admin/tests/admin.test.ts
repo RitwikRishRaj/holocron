@@ -244,7 +244,7 @@ describe("evaluation", () => {
         const pending = (await ops.listSubmissions(true)).filter((s) => !s.evaluated_at && s.evaluator_id);
         if (pending.length) {
           const p = pending[rand(pending.length)];
-          await ops.saveEvaluation(p.submission_no, p.evaluator_id!, sheet);
+          await ops.saveEvaluation(p.submission_no, { id: p.evaluator_id!, username: "ev", roles: ["evaluator"] }, sheet);
         }
       }
       await expectBalanced();
@@ -257,15 +257,20 @@ describe("evaluation", () => {
     expect(after).toEqual(before);
   });
 
-  it("lets anyone score unscored work but only its own evaluator edit it", async () => {
+  it("locks a saved score; only a superadmin can change it and the evaluator stays credited", async () => {
     const [a, b] = [await evaluator(), await evaluator()];
+    const as = (id: string, roles: ("evaluator" | "admin" | "superadmin")[]) => ({ id, username: "x", roles });
     const id = await submit();
     await expectBalanced();
-    await ops.saveEvaluation(id, a, sheet); // whoever holds it, a may score it
-    await expect(ops.saveEvaluation(id, b, sheet)).rejects.toThrow("already scored");
-    await ops.saveEvaluation(id, a, { ...sheet, scores: Array(18).fill(5), notes: "Strong demo" });
+    await expect(ops.saveEvaluation(id, as(superId, ["superadmin"]), sheet)).rejects.toThrow("Only evaluators");
+    await ops.saveEvaluation(id, as(a, ["evaluator"]), sheet); // whoever holds it, a may score it
+    for (const who of [as(a, ["evaluator"]), as(b, ["evaluator"]), as(b, ["admin", "evaluator"])])
+      await expect(ops.saveEvaluation(id, who, sheet)).rejects.toThrow("locked");
+    await ops.saveEvaluation(id, as(superId, ["superadmin"]), { ...sheet, scores: Array(18).fill(5), notes: "Reviewed" });
     const row = (await ops.listSubmissions(true)).find((s) => s.submission_no === id)!;
-    expect(row).toMatchObject({ evaluator_id: a, scores: Array(18).fill(5), compliance: "pass", eval_notes: "Strong demo" });
+    expect(row).toMatchObject({ evaluator_id: a, scores: Array(18).fill(5), compliance: "pass", eval_notes: "Reviewed" });
+    const actions = (await db.execute(sql`SELECT action FROM registration_audit_events e JOIN teams t ON t.id=e.team_id WHERE t.submission_no=${id} ORDER BY e.timestamp`)).rows;
+    expect(actions).toEqual([{ action: "evaluated" }, { action: "evaluation_modified" }]);
     await expect(
       db.execute(sql`UPDATE teams SET scores='{6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0}' WHERE submission_no=${id}`),
     ).rejects.toThrow();

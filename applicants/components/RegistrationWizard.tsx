@@ -57,7 +57,7 @@ const labels = [
 ];
 const declarations = [
   ["undergraduate", "All participants are KIIT undergraduate students."],
-  ["years", "All participants are in their first, second, or third year."],
+  ["years", "All participants are in their first, second, third, or fourth year."],
   ["teamSize", "Our team contains exactly three eligible members."],
   ["accuracy", "The submitted information is accurate."],
   ["terms", "We agree to the event participation terms."],
@@ -233,6 +233,7 @@ export function RegistrationWizard({
             <option value="1">First year</option>
             <option value="2">Second year</option>
             <option value="3">Third year</option>
+            <option value="4">Fourth year</option>
           </select>
           {fieldError(index, "academicYear") && (
             <span className="error">{fieldError(index, "academicYear")}</span>

@@ -28,7 +28,7 @@ export const memberSchema = z.object({
       (x) => x.replace(/\D/g, "").length >= 10,
       "At least 10 digits required",
     ),
-  academicYear: z.coerce.number().int().min(1).max(3),
+  academicYear: z.coerce.number().int().min(1).max(4),
   branch: z.string().trim().min(2, "Enter your school or branch").max(100),
 });
 export const declarations = [

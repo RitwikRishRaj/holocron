@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   turbopack: { root: process.cwd() },
   serverExternalPackages: ["pg", "sharp", "@pdf-lib/fontkit"],
+  // Vercel ships only traced files; the CA cert is read at runtime via DATABASE_URL's sslrootcert.
+  outputFileTracingIncludes: { "/**/*": ["./certs/**/*"] },
   async headers() {
     return [
       {

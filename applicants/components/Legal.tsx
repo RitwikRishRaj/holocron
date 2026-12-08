@@ -1,12 +1,12 @@
 // Shared by the /terms and /privacy pages and the registration read-through dialog.
 export const TermsText = () => (
   <>
-        <p className="eyebrow gold">PARTICIPATION TERMS / 2026-10-v1</p>
+        <p className="eyebrow gold">PARTICIPATION TERMS / 2026-12-v2</p>
         <h1>Build responsibly.</h1>
         <h2>Eligibility</h2>
         <p>
           Each team must include exactly three KIIT undergraduate students, each
-          in year 1, 2, or 3. Every participant must independently qualify. A
+          in year 1, 2, 3, or 4. Every participant must independently qualify. A
           participant may belong to only one active team. Organizers
           may request university identification at check-in.
         </p>

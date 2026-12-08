@@ -142,7 +142,7 @@ test("rejects CSRF, malformed, ineligible and bot requests", async ({
   for (const invalid of [
     { ...data, members: data.members.slice(1) },
     { ...data, website: "spam" },
-    { ...data, members: data.members.map((m) => ({ ...m, academicYear: 4 })) },
+    { ...data, members: data.members.map((m) => ({ ...m, academicYear: 5 })) },
   ])
     expect(
       (

@@ -3,7 +3,7 @@ export const event = {
   date: "22 December 2026",
   venue: "Campus 25, Lecture Halls, KIIT University",
   city: "Bhubaneswar",
-  termsVersion: "2026-10-v1",
+  termsVersion: "2026-12-v2",
   privacyVersion: "2026-10-v1",
 };
 export const domains = () =>

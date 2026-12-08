@@ -13,11 +13,12 @@ const FILTER_LABEL: Record<(typeof FILTERS)[number], string> = {
   checked_in: "Checked in",
   revoked: "Revoked",
 };
-// Academic year colour coding: 1st blue, 2nd green, 3rd yellow (shared by the legend and the members column).
+// Academic year colour coding: 1st blue, 2nd green, 3rd yellow, 4th orange (shared by the legend and the members column).
 const YEAR = [
   { label: "1st year", color: "var(--blk-info)" },
   { label: "2nd year", color: "var(--blk-success)" },
   { label: "3rd year", color: "var(--blk-warning)" },
+  { label: "4th year", color: "var(--bjork-accent)" },
 ];
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });

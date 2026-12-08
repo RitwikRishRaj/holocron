@@ -83,7 +83,7 @@ export function HomeSections() {
               ["Date", "22 December 2026"],
               ["Timing", process.env.EVENT_TIME_LABEL || "To be announced"],
               ["Location", "Campus 25, Lecture Halls · KIIT University"],
-              ["Eligibility", "KIIT undergraduates · Years 1, 2 & 3"],
+              ["Eligibility", "KIIT undergraduates · Years 1 to 4"],
               ["Team size", "Exactly 3 eligible participants"],
             ].map(([key, value]) => (
               <div key={key} data-archive-reveal="detail">

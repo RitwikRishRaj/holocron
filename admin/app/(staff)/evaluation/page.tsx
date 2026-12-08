@@ -18,15 +18,17 @@ export default async function Evaluation({
   const me = await currentStaff();
   if (!me || !can(me.roles, "/evaluation")) return null;
   const evaluator = me.roles.includes("evaluator"),
-    admin = isAdmin(me.roles);
+    admin = isAdmin(me.roles),
+    superadmin = me.roles.includes("superadmin");
   // Loading the page settles the queues, so new, removed or re-roled evaluators are picked up here.
   await balance();
   const [all, evaluators] = await Promise.all([listSubmissions(admin), listEvaluators()]);
   const pendingOf = (id: string) => all.filter((s) => s.evaluator_id === id && !s.evaluated_at).length;
   const mine = all.filter((s) => s.evaluator_id === me.id);
   const queue = mine.filter((s) => !s.evaluated_at),
-    scored = mine.filter((s) => s.evaluated_at);
-  // Evaluators work their own queue; admins see every submission read-only.
+    // Superadmins review every scored project; evaluators see only their own, locked.
+    scored = superadmin ? all.filter((s) => s.evaluated_at) : mine.filter((s) => s.evaluated_at);
+  // Evaluators work their own queue; other admins see every submission.
   const list = evaluator ? [...queue, ...scored] : all;
   const wanted = Number((await searchParams).n);
   const current = list.find((s) => s.submission_no === wanted) ?? (evaluator ? queue[0] : undefined);
@@ -125,7 +127,7 @@ export default async function Evaluation({
               {evaluator && scored.length > 0 && (
                 <>
                   <h2 className="px-3 pb-1 pt-4 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[color:var(--bjork-text-soft)]">
-                    Scored · {scored.length}
+                    {superadmin ? "All scored" : "Scored"} · {scored.length}
                   </h2>
                   <ul>{scored.map(item)}</ul>
                 </>
@@ -136,7 +138,7 @@ export default async function Evaluation({
             <ScoreSheet
               key={`${current.submission_no}:${current.evaluated_at}`}
               submission={current}
-              editable={evaluator && (!current.evaluated_at || current.evaluator_id === me.id)}
+              editable={current.evaluated_at ? superadmin : evaluator}
             />
           ) : (
             <div className="grid min-h-[240px] place-items-center rounded-[16px] border border-dashed border-[color:var(--bjork-border-strong)] text-[13px] text-[color:var(--bjork-text-muted)]">

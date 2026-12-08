@@ -19,7 +19,7 @@ Registration is closed by default. Confirm the email domains and approve the par
 
 ## How registration works
 
-- A team of exactly three KIIT undergraduates (years 1–3) registers in four steps. The terms and privacy notice must each be opened and scrolled to the end before their boxes can be ticked.
+- A team of exactly three KIIT undergraduates (years 1–4) registers in four steps. The terms and privacy notice must each be opened and scrolled to the end before their boxes can be ticked.
 - There is no approval step: a team is `registered` as soon as it is saved, and its ticket is valid.
 - **Capacity is 100 teams.** The first 100 active teams, in sign-up order, are confirmed. Later teams are waitlisted: their confirmation page, ticket and verify page say so, and check-in refuses them. If a confirmed team is revoked, the next waitlisted team moves up automatically. A superadmin can also admit any waitlisted team by hand, on top of the cap. The rule is the `team_standing` view (`migrations/006_superadmins_admit_delete.sql`).
 - Each ticket's QR code holds `APP_ORIGIN/verify/<token>`. Scanning it only shows the team's status; organizers check teams in from the admin app.
@@ -52,7 +52,7 @@ More detail: [database](docs/DATABASE.md), [API](docs/API.md), [tickets](docs/TI
 
 ## Event facts and outstanding configuration
 
-22 December 2026; Campus 25, Lecture Halls, KIIT University, Bhubaneswar. KIIT undergraduate years 1–3; exactly three members. Hours, fees, prizes, deadlines, sponsors, and contact addresses are not invented. Timing is controlled by `EVENT_TIME_LABEL`. Organizer names are rendered as text rather than inaccurate logo substitutes. Official logo assets and approved contact details remain organizer inputs.
+22 December 2026; Campus 25, Lecture Halls, KIIT University, Bhubaneswar. KIIT undergraduate years 1–4; exactly three members. Hours, fees, prizes, deadlines, sponsors, and contact addresses are not invented. Timing is controlled by `EVENT_TIME_LABEL`. Organizer names are rendered as text rather than inaccurate logo substitutes. Official logo assets and approved contact details remain organizer inputs.
 
 The preloader uses the user-supplied recording of the Dribbble animation, inspected locally and trimmed to the cockpit approach with a glass-mask zoom into the live landing page. Its optimized media is self-hosted in `public/media`. The landing-page emblem and ticket geometry are original; the ticket reference remains based on the supplied creative description.
 

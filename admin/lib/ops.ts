@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db, rows, sql } from "./db";
 import { hash, newPin, passwordHash } from "./crypto";
-import type { Role } from "./roles";
+import type { Role, Staff } from "./roles";
 import type { Compliance } from "./rubric";
 
 // A refusal the UI may show verbatim; anything else is an unexpected failure.
@@ -226,23 +226,31 @@ export const listEvaluators = () =>
     sql`SELECT id,username FROM admin_users WHERE active AND 'evaluator'=ANY(roles) ORDER BY username`,
   );
 
-// An evaluator may score anything still unscored (so work moved off their queue mid-sheet is not lost)
-// and may edit only their own scores afterwards.
+// A score is locked once saved. Evaluators may score anything still unscored (so work moved off their
+// queue mid-sheet is not lost); afterwards only a superadmin can change it, and the original evaluator stays credited.
 export async function saveEvaluation(
   submissionNo: number,
-  actorId: string,
+  actor: Staff,
   data: { scores: number[]; compliance: Compliance; notes: string },
 ) {
   await db.transaction(async (tx) => {
-    const row = (
+    const team = (
       await tx.execute(
-        sql`UPDATE teams SET scores=${sql.param(data.scores)}::smallint[],compliance=${data.compliance},eval_notes=${data.notes || null},evaluated_at=now(),evaluator_id=${actorId}
-          WHERE submission_no=${submissionNo} AND status='registered' AND (evaluated_at IS NULL OR evaluator_id=${actorId}) RETURNING id`,
+        sql`SELECT id,evaluated_at FROM teams WHERE submission_no=${submissionNo} AND status='registered' FOR UPDATE`,
       )
-    ).rows[0] as { id: string } | undefined;
-    if (!row) throw new Refused("Another evaluator has already scored this project.");
+    ).rows[0] as { id: string; evaluated_at: string | null } | undefined;
+    if (!team) throw new Refused("Submission not found.");
+    const review = Boolean(team.evaluated_at);
+    if (review && !actor.roles.includes("superadmin"))
+      throw new Refused("This score is locked. Only a superadmin can change it.");
+    if (!review && !actor.roles.includes("evaluator")) throw new Refused("Only evaluators can score projects.");
     await tx.execute(
-      sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${row.id},'evaluated','organizer',${actorId})`,
+      sql`UPDATE teams SET scores=${sql.param(data.scores)}::smallint[],compliance=${data.compliance},eval_notes=${data.notes || null},
+        evaluator_id=CASE WHEN evaluated_at IS NULL THEN ${actor.id}::uuid ELSE evaluator_id END,evaluated_at=COALESCE(evaluated_at,now())
+        WHERE id=${team.id}`,
+    );
+    await tx.execute(
+      sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${team.id},${review ? "evaluation_modified" : "evaluated"},'organizer',${actor.id})`,
     );
   });
 }
@@ -286,6 +294,6 @@ export async function overview() {
     cap: WAITLIST_CAP,
     ...standing[0],
     daily: Object.fromEntries(days.map(({ day, ...counts }) => [day, counts])),
-    years: years.map((y) => ({ label: ["First", "Second", "Third"][y.academic_year - 1] + " year", value: y.n })),
+    years: years.map((y) => ({ label: ["First", "Second", "Third", "Fourth"][y.academic_year - 1] + " year", value: y.n })),
   };
 }

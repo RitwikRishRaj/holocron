@@ -77,9 +77,9 @@ describe("actual migration on PostgreSQL WASM engine (not network concurrency)",
     });
     await expect(createTeam("valid", "V")).resolves.toBeTypeOf("string");
   });
-  it("rejects year four in database even without schema validation", async () => {
+  it("rejects year five in database even without schema validation", async () => {
     await expect(
-      db.query("UPDATE participants SET academic_year=4 WHERE active"),
+      db.query("UPDATE participants SET academic_year=5 WHERE active"),
     ).rejects.toThrow();
   });
   it("keeps the member team name equal to the team's name", async () => {

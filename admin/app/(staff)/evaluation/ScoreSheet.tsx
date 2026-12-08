@@ -18,6 +18,7 @@ export function ScoreSheet({ submission: s, editable }: { submission: Submission
     [compliance, setCompliance] = useState<Compliance>(s.compliance),
     [notes, setNotes] = useState(s.eval_notes ?? ""),
     [error, setError] = useState(""),
+    [saved, setSaved] = useState(false),
     [busy, setBusy] = useState(false);
   const filled = scores.filter((v) => v !== null).length;
   const total = scores.reduce<number>((a, v) => a + (v ?? 0), 0);
@@ -26,9 +27,11 @@ export function ScoreSheet({ submission: s, editable }: { submission: Submission
   async function save() {
     setBusy(true);
     setError("");
+    setSaved(false);
     const r = await saveEvaluation(s.submission_no, { scores, compliance, notes });
     setBusy(false);
     if (!r.ok) return setError(r.error);
+    setSaved(Boolean(s.evaluated_at));
     // A fresh score moves on to the next project in the queue; an edit stays put.
     if (!s.evaluated_at) router.push("/evaluation");
   }
@@ -194,11 +197,14 @@ export function ScoreSheet({ submission: s, editable }: { submission: Submission
               {error}
             </span>
           )}
-          {editable && (
+          {saved && <span className="text-[13px] text-[color:var(--blk-success)]">Scores updated.</span>}
+          {editable ? (
             <BlockButton type="submit" disabled={busy || !complete}>
               <Check aria-hidden="true" />
               {s.evaluated_at ? "Update scores" : "Save and next"}
             </BlockButton>
+          ) : (
+            s.evaluated_at && <Badge>Locked · only a superadmin can change it</Badge>
           )}
         </div>
       </div>

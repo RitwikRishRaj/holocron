@@ -51,6 +51,8 @@ describe("registration validation", () => {
   it("rejects ineligible years and unchecked consent", () => {
     const data = input();
     data.members[0].academicYear = 4;
+    expect(registrationSchema.safeParse(data).success).toBe(true);
+    data.members[0].academicYear = 5;
     expect(registrationSchema.safeParse(data).success).toBe(false);
     data.members[0].academicYear = 1;
     data.consents.privacy = false;

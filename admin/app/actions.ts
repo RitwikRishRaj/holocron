@@ -110,8 +110,7 @@ const evaluation = z.object({
 export async function saveEvaluation(submissionNo: number, data: unknown) {
   return attempt(async () => {
     const me = await requirePage("/evaluation");
-    if (!me.roles.includes("evaluator")) throw new ops.Refused("Only evaluators can score projects.");
-    await ops.saveEvaluation(z.number().int().positive().parse(submissionNo), me.id, evaluation.parse(data));
+    await ops.saveEvaluation(z.number().int().positive().parse(submissionNo), me, evaluation.parse(data));
     refresh();
     return {};
   });
