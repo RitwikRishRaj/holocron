@@ -55,10 +55,10 @@ export const listRegistrations = (search: string, filter: string) =>
     waitlisted: boolean;
     created_at: string;
     checked_in_at: string | null;
-    members: { name: string; year: number }[];
+    members: { name: string; year: number; email: string }[];
   }>(
     sql`SELECT t.public_registration_id,t.team_name,t.status,t.waitlisted,t.created_at,t.checked_in_at,
-      (SELECT json_agg(json_build_object('name',p.full_name,'year',p.academic_year) ORDER BY p.position) FROM participants p WHERE p.team_id=t.id) AS members
+      (SELECT json_agg(json_build_object('name',p.full_name,'year',p.academic_year,'email',p.email) ORDER BY p.position) FROM participants p WHERE p.team_id=t.id) AS members
       FROM ${ranked} t
       WHERE (${search}='' OR t.team_name ILIKE ${"%" + search + "%"} OR t.public_registration_id ILIKE ${"%" + search + "%"})
       AND (${filter}=''

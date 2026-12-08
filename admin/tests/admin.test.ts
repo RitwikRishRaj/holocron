@@ -178,6 +178,7 @@ describe("waitlist", () => {
     const waiting = await ops.listRegistrations("", "waitlisted");
     expect(waiting.map((r) => r.public_registration_id)).toEqual([last.publicId]);
     expect(waiting[0].members).toHaveLength(3);
+    expect(waiting[0].members[0]).toMatchObject({ name: "Builder", year: 1, email: expect.stringMatching(/@kiit\.ac\.in$/) });
     expect((await ops.overview()).waitlisted).toBe(1);
     await ops.revoke(firstConfirmed.publicId, superId);
     expect((await ops.inspectTicket(last.token)).status).toBe("valid");
