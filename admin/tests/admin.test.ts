@@ -10,6 +10,8 @@ vi.mock("next/headers", () => ({
   }),
   headers: async () => new Headers(),
 }));
+vi.mock("next/cache", () => ({ refresh: () => {} }));
+vi.mock("next/navigation", () => ({ redirect: () => {} }));
 vi.mock("../lib/db", async () => {
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
@@ -25,6 +27,7 @@ vi.mock("../lib/db", async () => {
 });
 import { db, sql } from "../lib/db";
 import * as ops from "../lib/ops";
+import * as actions from "../app/actions";
 import { currentStaff, logIn, logOut } from "../lib/session";
 import { hash, passwordHash, passwordMatches } from "../lib/crypto";
 import { can, tokenFrom } from "../lib/roles";
@@ -265,8 +268,9 @@ describe("evaluation", () => {
     await expectBalanced();
     await expect(ops.saveEvaluation(id, as(superId, ["superadmin"]), sheet)).rejects.toThrow("Only evaluators");
     await ops.saveEvaluation(id, as(a, ["evaluator"]), sheet); // whoever holds it, a may score it
-    for (const who of [as(a, ["evaluator"]), as(b, ["evaluator"]), as(b, ["admin", "evaluator"])])
-      await expect(ops.saveEvaluation(id, who, sheet)).rejects.toThrow("locked");
+    await expect(ops.saveEvaluation(id, as(a, ["evaluator"]), sheet)).rejects.toThrow("You already scored this project. It is locked");
+    for (const who of [as(b, ["evaluator"]), as(b, ["admin", "evaluator"])])
+      await expect(ops.saveEvaluation(id, who, sheet)).rejects.toThrow("scored this project first, so yours was not saved");
     await ops.saveEvaluation(id, as(superId, ["superadmin"]), { ...sheet, scores: Array(18).fill(5), notes: "Reviewed" });
     const row = (await ops.listSubmissions(true)).find((s) => s.submission_no === id)!;
     expect(row).toMatchObject({ evaluator_id: a, scores: Array(18).fill(5), compliance: "pass", eval_notes: "Reviewed" });
@@ -304,5 +308,40 @@ describe("evaluation", () => {
     await db.execute(sql`INSERT INTO admin_users(id,username,password_hash,roles) VALUES(${desk},${"rx-" + desk.slice(0, 8)},'x','{receptionist}')`);
     await ops.setEvaluating(desk, true);
     expect(await roles(desk)).toEqual(["receptionist"]);
+  });
+});
+
+describe("server actions", () => {
+  // The role check lives only in the action layer, so it is tested there.
+  it("lets only superadmins admit or delete a team, and only admins opt in to evaluating", async () => {
+    const team = await seedTeam();
+    const admin = await ops.createStaff("plain-admin", ["admin"]);
+    expect(await logIn(admin.username, admin.pin)).toBe(true);
+    expect(await actions.deleteTeam(team.publicId)).toEqual({ ok: false, error: "Only a superadmin can do this." });
+    expect(await actions.admitTeam(team.publicId)).toEqual({ ok: false, error: "Only a superadmin can do this." });
+    expect((await ops.inspectTicket(team.token)).status).not.toBe("invalid");
+    jar.clear();
+    const desk = await ops.createStaff("desk-only", ["receptionist"]);
+    expect(await logIn(desk.username, desk.pin)).toBe(true);
+    expect((await actions.setEvaluating(true)).ok).toBe(false);
+    jar.clear();
+    expect(await logIn("boss", "111111")).toBe(true);
+    expect(await actions.deleteTeam(team.publicId)).toEqual({ ok: true });
+    expect((await ops.inspectTicket(team.token)).status).toBe("invalid");
+  });
+
+  it("exports every registration while the page shows at most its limit", async () => {
+    const total = ((await db.execute(sql`SELECT count(*)::int AS n FROM teams`)).rows[0] as { n: number }).n;
+    expect(total).toBeGreaterThan(5);
+    expect(await ops.listRegistrations("", "", 5)).toHaveLength(5);
+    expect(await ops.listRegistrations("", "", null)).toHaveLength(total);
+  });
+
+  it("clears expired sessions and rate-limit rows on sign-in", async () => {
+    await db.execute(sql`INSERT INTO admin_sessions(token_hash,admin_id,expires_at) VALUES('old',${superId},now()-interval '1 day')`);
+    await db.execute(sql`INSERT INTO rate_limits(key,count,expires_at) VALUES('old',1,now()-interval '1 day')`);
+    expect(await logIn("boss", "111111")).toBe(true);
+    expect((await db.execute(sql`SELECT 1 FROM admin_sessions WHERE token_hash='old'`)).rows).toHaveLength(0);
+    expect((await db.execute(sql`SELECT 1 FROM rate_limits WHERE key='old'`)).rows).toHaveLength(0);
   });
 });

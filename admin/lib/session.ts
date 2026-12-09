@@ -56,6 +56,9 @@ export async function logIn(username: string, pin: string) {
   );
   if (!user || !matched) return false;
   const token = randomToken();
+  // Housekeeping on each sign-in, so expired rows do not pile up across events.
+  await db.execute(sql`DELETE FROM admin_sessions WHERE expires_at<now()`);
+  await db.execute(sql`DELETE FROM rate_limits WHERE expires_at<now()`);
   await db.execute(
     sql`INSERT INTO admin_sessions(token_hash,admin_id,expires_at) VALUES(${hash(token)},${user.id},now()+make_interval(hours=>${HOURS}))`,
   );

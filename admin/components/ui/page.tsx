@@ -77,3 +77,16 @@ export function Badge({
 export const th =
   "px-4 py-2.5 text-left font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-[color:var(--bjork-text-soft)]";
 export const td = "px-4 py-3 align-middle";
+
+/** Dashed placeholder for an empty list or panel. */
+export function Empty({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid min-h-[240px] place-items-center rounded-[16px] border border-dashed border-[color:var(--bjork-border-strong)] text-[13px] text-[color:var(--bjork-text-muted)]">
+      {children}
+    </div>
+  );
+}
+
+/** Date and time as staff read it: IST, e.g. "9 Dec 2026, 3:29 pm". */
+export const when = (iso: string | Date) =>
+  new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });

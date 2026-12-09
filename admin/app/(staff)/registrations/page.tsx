@@ -3,7 +3,7 @@ import { Download, Search, X } from "lucide-react";
 import { currentStaff } from "@/lib/session";
 import { can } from "@/lib/roles";
 import { FILTERS, WAITLIST_CAP, listRegistrations, teamDetail } from "@/lib/ops";
-import { Badge, PageHeader, Panel, td, th } from "@/components/ui/page";
+import { Badge, PageHeader, Panel, td, th, when } from "@/components/ui/page";
 import { fieldClass } from "@/components/ui/app-dashboard-shell-utils/app-block-kit";
 import { TeamActions } from "./TeamActions";
 
@@ -20,8 +20,6 @@ const YEAR = [
   { label: "3rd year", color: "var(--blk-warning)" },
   { label: "4th year", color: "var(--bjork-accent)" },
 ];
-const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 export default async function Registrations({
   searchParams,

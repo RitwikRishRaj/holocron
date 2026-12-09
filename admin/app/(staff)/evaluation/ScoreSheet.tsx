@@ -3,14 +3,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Check } from "lucide-react";
 import { BlockButton, fieldClass } from "@/components/ui/app-dashboard-shell-utils/app-block-kit";
-import { Badge, Panel } from "@/components/ui/page";
+import { Badge, Panel, when } from "@/components/ui/page";
 import { COMPLIANCE, CRITERIA, MAX, RUBRIC, SCALE, classify, type Compliance } from "@/lib/rubric";
 import type { Submission } from "@/lib/ops";
 import { cn } from "@/lib/utils";
 import { saveEvaluation } from "../../actions";
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 export function ScoreSheet({ submission: s, editable }: { submission: Submission; editable: boolean }) {
   const router = useRouter();

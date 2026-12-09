@@ -62,18 +62,6 @@ export function useBlockReducedMotion() {
   );
 }
 
-export function useAnnouncer() {
-  const [message, setMessage] = useState("");
-  return {
-    announce: setMessage,
-    region: (
-      <div aria-live="polite" role="status" className="sr-only">
-        {message}
-      </div>
-    ),
-  };
-}
-
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   label: string;
   size?: "sm" | "md";
@@ -136,19 +124,6 @@ export function BlockButton({
       )}
       {...props}
     />
-  );
-}
-
-export function Kbd({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <kbd
-      className={cn(
-        "inline-grid h-5 min-w-5 place-items-center rounded-[5px] border border-[color:var(--bjork-border)] bg-[var(--bjork-panel)] px-1 font-mono text-[11px] text-[color:var(--bjork-text-soft)] transition-opacity",
-        className,
-      )}
-    >
-      {children}
-    </kbd>
   );
 }
 

@@ -4,7 +4,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type ComponentType,
@@ -13,44 +12,22 @@ import {
   type SVGProps,
 } from "react";
 import {
-  ArrowDown,
   ArrowDownRight,
-  ArrowUp,
-  ArrowUpDown,
   ArrowUpRight,
-  Bell,
-  Blocks,
   ChartArea,
-  ChartNoAxesCombined,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsUpDown,
-  Download,
-  FileText,
-  LayoutDashboard,
-  LifeBuoy,
   Menu,
-  Package,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
-  Settings,
-  ShoppingBag,
   Table2,
-  Users,
-  UsersRound,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import {
-  BlockButton,
   BlockDrawer,
   IconButton,
   InitialsAvatar,
-  Kbd,
   blockRoot,
   focusRing,
-  useAnnouncer,
   useAppBlockTheme,
   useBlockReducedMotion,
   useElementWidth,
@@ -63,20 +40,6 @@ import { cn } from "@/lib/utils";
  * -------------------------------------------------------------------------------------------------------- */
 
 export type DashboardRange = "7d" | "30d" | "90d" | "12m";
-
-export type OrderStatus = "paid" | "pending" | "refunded" | "failed";
-
-export interface DashboardOrder {
-  id: string;
-  customer: string;
-  email: string;
-  status: OrderStatus;
-  channel: string;
-  /** ISO date, YYYY-MM-DD. */
-  date: string;
-  /** Minor units (cents). */
-  amount: number;
-}
 
 export interface DashboardNavItem {
   id: string;
@@ -110,379 +73,22 @@ export interface DashboardKpi {
   lowerIsBetter?: boolean;
   spark: number[];
 }
-
-export interface DashboardSeries {
-  points: DashboardPoint[];
-  kpis: DashboardKpi[];
-  channels: { label: string; value: number }[];
-}
-
 export interface AppDashboardShellProps {
-  /** Workspace shown in the switcher. */
-  workspace?: { name: string; plan: string };
-  user?: { name: string; email: string };
-  nav?: DashboardNavGroup[];
-  /** Id of the active nav item. Uncontrolled if `onNavigate` is not handled. */
-  defaultActive?: string;
-  onNavigate?: (id: string) => void;
-  orders?: DashboardOrder[];
-  /** Data per range. Defaults to deterministic sample data. */
-  getSeries?: (range: DashboardRange) => DashboardSeries;
-  defaultRange?: DashboardRange;
-  onRangeChange?: (range: DashboardRange) => void;
+  /** Workspace shown at the top of the sidebar. */
+  workspace: { name: string; plan: string };
+  user: { name: string; email: string };
+  nav: DashboardNavGroup[];
+  /** Id of the active nav item (e.g. from the current route). */
+  active: string;
   defaultCollapsed?: boolean;
-  currency?: string;
-  locale?: string;
   theme?: AppBlockTheme;
-  /** Skips the chart reveal; for static captures. */
-  disableAnimation?: boolean;
   className?: string;
-  /** Page content. When given, it replaces the sample dashboard and the sample header actions. */
+  /** Page content. */
   children?: ReactNode;
-  /** Controlled active nav item (e.g. from the current route). */
-  active?: string;
-  /** Header controls shown on the right when `children` is used. */
+  /** Header controls shown on the right. */
   actions?: ReactNode;
-  /** Replaces the help button next to the account in the sidebar footer (e.g. a sign-out form). */
+  /** Shown next to the account in the sidebar footer (e.g. a sign-out form). */
   account?: ReactNode;
-}
-
-/* ----------------------------------------------------------------------------------------------------------
- * Sample data
- * -------------------------------------------------------------------------------------------------------- */
-
-export const DASHBOARD_NAV: DashboardNavGroup[] = [
-  {
-    items: [
-      { id: "overview", label: "Overview", icon: LayoutDashboard },
-      { id: "analytics", label: "Analytics", icon: ChartNoAxesCombined },
-      { id: "orders", label: "Orders", icon: ShoppingBag, badge: "12" },
-      { id: "customers", label: "Customers", icon: Users },
-      { id: "products", label: "Products", icon: Package },
-      { id: "reports", label: "Reports", icon: FileText },
-    ],
-  },
-  {
-    label: "Workspace",
-    items: [
-      { id: "team", label: "Team", icon: UsersRound },
-      { id: "integrations", label: "Integrations", icon: Blocks, badge: "New" },
-      { id: "settings", label: "Settings", icon: Settings },
-    ],
-  },
-];
-
-export const DASHBOARD_ORDERS: DashboardOrder[] = [
-  {
-    id: "HL-48213",
-    customer: "Maren Okafor",
-    email: "maren@fieldnote.studio",
-    status: "paid",
-    channel: "Direct",
-    date: "2026-10-08",
-    amount: 248_00,
-  },
-  {
-    id: "HL-48212",
-    customer: "Tomás Reyes",
-    email: "tomas@kilnworks.co",
-    status: "pending",
-    channel: "Partner",
-    date: "2026-10-08",
-    amount: 1_120_00,
-  },
-  {
-    id: "HL-48211",
-    customer: "Ines Halvorsen",
-    email: "ines@northpier.no",
-    status: "paid",
-    channel: "Organic",
-    date: "2026-10-07",
-    amount: 89_00,
-  },
-  {
-    id: "HL-48210",
-    customer: "Dev Raman",
-    email: "dev@quietloop.io",
-    status: "refunded",
-    channel: "Paid social",
-    date: "2026-10-07",
-    amount: 312_50,
-  },
-  {
-    id: "HL-48209",
-    customer: "Aiko Brandt",
-    email: "aiko@lumenhaus.de",
-    status: "paid",
-    channel: "Direct",
-    date: "2026-10-06",
-    amount: 2_430_00,
-  },
-  {
-    id: "HL-48208",
-    customer: "Callum Ferris",
-    email: "callum@saltmarsh.co.uk",
-    status: "failed",
-    channel: "Email",
-    date: "2026-10-06",
-    amount: 64_00,
-  },
-  {
-    id: "HL-48207",
-    customer: "Noor Al-Sayed",
-    email: "noor@cedarline.ae",
-    status: "paid",
-    channel: "Organic",
-    date: "2026-10-05",
-    amount: 575_00,
-  },
-  {
-    id: "HL-48206",
-    customer: "Pia Lindqvist",
-    email: "pia@arkivet.se",
-    status: "paid",
-    channel: "Partner",
-    date: "2026-10-05",
-    amount: 1_860_00,
-  },
-  {
-    id: "HL-48205",
-    customer: "Jonah Whitfield",
-    email: "jonah@brightwater.ca",
-    status: "pending",
-    channel: "Direct",
-    date: "2026-10-04",
-    amount: 420_00,
-  },
-  {
-    id: "HL-48204",
-    customer: "Sofia Marchetti",
-    email: "sofia@vetro.it",
-    status: "paid",
-    channel: "Email",
-    date: "2026-10-04",
-    amount: 156_00,
-  },
-  {
-    id: "HL-48203",
-    customer: "Kwame Asante",
-    email: "kwame@goldcoast.dev",
-    status: "paid",
-    channel: "Paid social",
-    date: "2026-10-03",
-    amount: 990_00,
-  },
-  {
-    id: "HL-48202",
-    customer: "Elodie Garnier",
-    email: "elodie@atelier-gris.fr",
-    status: "refunded",
-    channel: "Direct",
-    date: "2026-10-03",
-    amount: 210_00,
-  },
-  {
-    id: "HL-48201",
-    customer: "Hugo Ferreira",
-    email: "hugo@marfim.pt",
-    status: "paid",
-    channel: "Organic",
-    date: "2026-10-02",
-    amount: 3_150_00,
-  },
-  {
-    id: "HL-48200",
-    customer: "Yara Lindgren",
-    email: "yara@polarlab.fi",
-    status: "paid",
-    channel: "Partner",
-    date: "2026-10-02",
-    amount: 740_00,
-  },
-];
-
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-// Seeded so server and client render the same sample.
-function mulberry32(seed: number) {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const RANGE_SHAPE: Record<
-  DashboardRange,
-  { count: number; seed: number; base: number; unit: "day" | "week" | "month" }
-> = {
-  "7d": { count: 7, seed: 7, base: 18_400, unit: "day" },
-  "30d": { count: 30, seed: 30, base: 17_600, unit: "day" },
-  "90d": { count: 13, seed: 90, base: 121_000, unit: "week" },
-  "12m": { count: 12, seed: 12, base: 486_000, unit: "month" },
-};
-
-const ANCHOR = Date.UTC(2026, 9, 8); // 8 Oct 2026, the sample's "today"
-const DAY = 86_400_000;
-
-function utcLabel(ms: number) {
-  const d = new Date(ms);
-  return {
-    day: d.getUTCDate(),
-    month: MONTHS[d.getUTCMonth()],
-    year: d.getUTCFullYear(),
-  };
-}
-
-/** Deterministic sample series for a range. */
-export function sampleDashboardSeries(range: DashboardRange): DashboardSeries {
-  const { count, seed, base, unit } = RANGE_SHAPE[range];
-  const rand = mulberry32(seed);
-  const points: DashboardPoint[] = [];
-  let level = base * 0.86;
-  let prevLevel = base * 0.8;
-  for (let i = 0; i < count; i += 1) {
-    const progress = i / Math.max(1, count - 1);
-    const weekly =
-      unit === "day" ? Math.sin(((i + 2) / 7) * Math.PI * 2) * 0.07 : 0;
-    level = level * (1 + (rand() - 0.42) * 0.09) + base * 0.012;
-    prevLevel = prevLevel * (1 + (rand() - 0.47) * 0.08) + base * 0.006;
-    const current = Math.round(level * (1 + weekly) * (0.94 + progress * 0.12));
-    const previous = Math.round(prevLevel * (1 + weekly * 0.8));
-    let label: string;
-    let tick: string;
-    if (unit === "month") {
-      const m = (9 - (count - 1 - i) + 24) % 12;
-      const y = 2026 - (9 - (count - 1 - i) < 0 ? 1 : 0);
-      label = `${MONTHS[m]} ${y}`;
-      tick = MONTHS[m];
-    } else {
-      const step = unit === "week" ? 7 : 1;
-      const ms = ANCHOR - (count - 1 - i) * step * DAY;
-      const d = utcLabel(ms);
-      label =
-        unit === "week"
-          ? `Week of ${d.month} ${d.day}`
-          : `${d.month} ${d.day}, ${d.year}`;
-      tick = `${d.month} ${d.day}`;
-    }
-    points.push({ label, tick, current, previous });
-  }
-
-  const revenue = points.reduce((s, p) => s + p.current, 0);
-  const revenuePrev = points.reduce((s, p) => s + p.previous, 0);
-  const scale = revenue / 520_000;
-  const spark = (k: number, drift: number) => {
-    const r = mulberry32(seed * 31 + k);
-    let v = 50;
-    return Array.from(
-      { length: 14 },
-      () => (v = Math.max(8, v + (r() - 0.5 + drift) * 14)),
-    );
-  };
-
-  return {
-    points,
-    kpis: [
-      {
-        id: "revenue",
-        label: "Net revenue",
-        value: revenue,
-        previous: revenuePrev,
-        format: "currency",
-        spark: points.slice(-14).map((p) => p.current),
-      },
-      {
-        id: "customers",
-        label: "Active customers",
-        value: Math.round(2_380 * Math.sqrt(scale)),
-        previous: Math.round(2_210 * Math.sqrt(scale)),
-        format: "number",
-        spark: spark(1, 0.12),
-      },
-      {
-        id: "conversion",
-        label: "Conversion",
-        value: 3.84 + (seed % 5) * 0.07,
-        previous: 3.62,
-        format: "percent",
-        spark: spark(2, 0.06),
-      },
-      {
-        id: "churn",
-        label: "Churn",
-        value: 1.92 - (seed % 3) * 0.08,
-        previous: 2.31,
-        format: "percent",
-        lowerIsBetter: true,
-        spark: spark(3, -0.1),
-      },
-    ],
-    channels: [
-      { label: "Direct", value: Math.round(revenue * 0.34) },
-      { label: "Organic search", value: Math.round(revenue * 0.27) },
-      { label: "Partner", value: Math.round(revenue * 0.19) },
-      { label: "Email", value: Math.round(revenue * 0.12) },
-      { label: "Paid social", value: Math.round(revenue * 0.08) },
-    ],
-  };
-}
-
-/* ----------------------------------------------------------------------------------------------------------
- * Formatting
- * -------------------------------------------------------------------------------------------------------- */
-
-export function useFormatters(currency: string, locale: string) {
-  return useMemo(() => {
-    const money = new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    });
-    const moneyCents = new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-    });
-    const compact = new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      notation: "compact",
-      maximumFractionDigits: 1,
-    });
-    const number = new Intl.NumberFormat(locale);
-    return {
-      kpi(value: number, format: DashboardKpi["format"]) {
-        if (format === "currency") return money.format(value);
-        if (format === "percent") return `${value.toFixed(2)}%`;
-        return number.format(value);
-      },
-      money: (v: number) => money.format(v),
-      cents: (v: number) => moneyCents.format(v / 100),
-      compact: (v: number) => compact.format(v),
-    };
-  }, [currency, locale]);
-}
-
-function orderDate(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return `${MONTHS[m - 1]} ${d}, ${y}`;
 }
 
 /* ----------------------------------------------------------------------------------------------------------
@@ -498,28 +104,16 @@ export const RANGES: { id: DashboardRange; label: string; long: string }[] = [
 
 const DRAWER_BELOW = 768;
 
-/**
- * An application dashboard: a collapsible sidebar that turns into a drawer on narrow containers, a header with
- * search, a KPI row, a revenue chart with a table view, a channel breakdown and a sortable orders table.
- */
+/** App frame: a collapsible sidebar that turns into a drawer on narrow containers, a header and the page. */
 export function AppDashboardShell({
-  workspace = { name: "Halcyon", plan: "Scale plan" },
-  user = { name: "Rhea Castillo", email: "rhea@halcyon.app" },
-  nav = DASHBOARD_NAV,
-  defaultActive = "overview",
-  onNavigate,
-  orders = DASHBOARD_ORDERS,
-  getSeries = sampleDashboardSeries,
-  defaultRange = "30d",
-  onRangeChange,
+  workspace,
+  user,
+  nav,
+  active,
   defaultCollapsed = false,
-  currency = "USD",
-  locale = "en-US",
   theme = "auto",
-  disableAnimation = false,
   className,
   children,
-  active: activeProp,
   actions,
   account,
 }: AppDashboardShellProps) {
@@ -530,44 +124,7 @@ export function AppDashboardShell({
 
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [activeState, setActive] = useState(defaultActive);
-  const active = activeProp ?? activeState;
-  const [range, setRange] = useState<DashboardRange>(defaultRange);
-  const [query, setQuery] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
-  const { announce, region } = useAnnouncer();
-  const fmt = useFormatters(currency, locale);
-
-  const series = useMemo(() => getSeries(range), [getSeries, range]);
-  const rangeLong = RANGES.find((r) => r.id === range)?.long ?? "";
-  const activeLabel =
-    nav.flatMap((g) => g.items).find((i) => i.id === active)?.label ??
-    "Overview";
-
-  const navigate = (id: string) => {
-    setActive(id);
-    onNavigate?.(id);
-    setDrawerOpen(false);
-  };
-
-  const changeRange = (next: DashboardRange) => {
-    setRange(next);
-    onRangeChange?.(next);
-    announce(
-      `Showing ${RANGES.find((r) => r.id === next)?.long.toLowerCase()}`,
-    );
-  };
-
-  // "/" focuses search from anywhere in the block, unless the user is already typing.
-  const onRootKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey)
-      return;
-    const target = event.target as HTMLElement;
-    if (target.closest("input, textarea, select, [contenteditable=true]"))
-      return;
-    event.preventDefault();
-    searchRef.current?.focus();
-  };
+  const activeLabel = nav.flatMap((g) => g.items).find((i) => i.id === active)?.label ?? "Overview";
 
   const sidebar = (mode: "rail" | "drawer") => (
     <SidebarContent
@@ -577,21 +134,15 @@ export function AppDashboardShell({
       user={user}
       nav={nav}
       active={active}
-      onNavigate={navigate}
+      onNavigate={() => setDrawerOpen(false)}
       onToggleCollapsed={() => setCollapsed((v) => !v)}
       onClose={() => setDrawerOpen(false)}
-      sample={!children}
       account={account}
     />
   );
 
   return (
-    <div
-      ref={rootRef}
-      className={cn(blockRoot, "h-full", className)}
-      style={style}
-      onKeyDown={onRootKeyDown}
-    >
+    <div ref={rootRef} className={cn(blockRoot, "h-full", className)} style={style}>
       {!narrow && (
         <aside
           aria-label="Primary"
@@ -639,115 +190,13 @@ export function AppDashboardShell({
           </nav>
 
           <div className="ml-auto flex items-center gap-1.5">
-            {children ? (
-              actions
-            ) : (
-              <>
-            <label className="group relative hidden items-center @2xl:flex">
-              <span className="sr-only">Search orders</span>
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute left-2.5 size-[15px] text-[color:var(--bjork-text-soft)]"
-              />
-              <input
-                ref={searchRef}
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape" && query) {
-                    e.stopPropagation();
-                    setQuery("");
-                  }
-                }}
-                placeholder="Search orders"
-                className="h-8 w-[220px] rounded-[9px] border border-[color:var(--bjork-border)] bg-[var(--bjork-field)] pl-8 pr-8 text-[13px] text-[color:var(--bjork-text)] shadow-[var(--bjork-shadow-soft)] outline-none transition-[border-color,box-shadow,width] duration-200 ease-out placeholder:text-[color:var(--bjork-text-soft)] focus:w-[260px] focus-visible:border-[color:var(--bjork-accent)] focus-visible:ring-[3px] focus-visible:ring-[color:var(--bjork-accent-soft)] motion-reduce:transition-none [&::-webkit-search-cancel-button]:hidden"
-              />
-              <Kbd className="pointer-events-none absolute right-2 group-focus-within:opacity-0">
-                /
-              </Kbd>
-            </label>
-            <IconButton
-              label="Search orders"
-              className="@2xl:hidden"
-              onClick={() => {
-                const el = rootRef.current?.querySelector<HTMLInputElement>(
-                  "[data-mobile-search]",
-                );
-                el?.focus();
-              }}
-            >
-              <Search />
-            </IconButton>
-            <IconButton label="Notifications, 3 unread" className="relative">
-              <Bell />
-              <span
-                aria-hidden="true"
-                className="absolute right-2 top-2 size-1.5 rounded-full bg-[var(--bjork-accent)] ring-2 ring-[color:var(--bjork-bg)]"
-              />
-            </IconButton>
-            <BlockButton
-              variant="secondary"
-              size="sm"
-              className="hidden @md:inline-flex"
-            >
-              <Download aria-hidden="true" />
-              Export
-            </BlockButton>
-              </>
-            )}
+            {actions}
           </div>
         </header>
 
         <main id="main" className="@container/main min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-3 pb-10 pt-5 @3xl:gap-5 @3xl:px-6 @3xl:pt-6">
-            {children ?? (
-              <>
-            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-              <div className="min-w-0">
-                <h1 className="font-bjork-display text-[24px] font-bold italic leading-none tracking-[-0.02em] @3xl:text-[28px]">
-                  {activeLabel}
-                </h1>
-                <p className="mt-2 text-[13px] text-[color:var(--bjork-text-muted)]">
-                  {rangeLong} · compared with the previous period
-                </p>
-              </div>
-              <RangeControl value={range} onChange={changeRange} />
-            </div>
-
-            <section
-              aria-label="Key metrics"
-              className="grid grid-cols-2 gap-2.5 @3xl/main:gap-3 @5xl/main:grid-cols-4"
-            >
-              {series.kpis.map((kpi) => (
-                <KpiCard key={kpi.id} kpi={kpi} format={fmt.kpi} />
-              ))}
-            </section>
-
-            <div className="grid grid-cols-1 gap-3 @5xl/main:grid-cols-[minmax(0,1fr)_300px]">
-              <RevenueChart
-                key={range}
-                points={series.points}
-                rangeLabel={rangeLong}
-                money={fmt.money}
-                compact={fmt.compact}
-                animate={!disableAnimation}
-              />
-              <ChannelBreakdown
-                channels={series.channels}
-                money={fmt.compact}
-              />
-            </div>
-
-            <OrdersTable
-              orders={orders}
-              query={query}
-              onQueryChange={setQuery}
-              cents={fmt.cents}
-              announce={announce}
-            />
-              </>
-            )}
+            {children}
           </div>
         </main>
       </div>
@@ -761,10 +210,10 @@ export function AppDashboardShell({
           {sidebar("drawer")}
         </BlockDrawer>
       )}
-      {region}
     </div>
   );
 }
+
 
 /* ----------------------------------------------------------------------------------------------------------
  * Sidebar
@@ -780,10 +229,8 @@ function SidebarContent({
   onNavigate,
   onToggleCollapsed,
   onClose,
-  sample,
   account,
 }: {
-  sample: boolean;
   account?: ReactNode;
   mode: "rail" | "drawer";
   collapsed: boolean;
@@ -828,12 +275,6 @@ function SidebarContent({
                   {workspace.plan}
                 </span>
               </span>
-              {sample && (
-                <ChevronsUpDown
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-[color:var(--bjork-text-soft)]"
-                />
-              )}
             </>
           )}
         </button>
@@ -944,30 +385,6 @@ function SidebarContent({
           collapsed && "px-2",
         )}
       >
-        {sample && !collapsed && (
-          <div className="mb-2.5 rounded-[12px] border border-[color:var(--bjork-border)] bg-[var(--bjork-surface)] p-3 shadow-[var(--bjork-shadow-soft)]">
-            <div className="flex items-baseline justify-between text-[12px]">
-              <span className="font-medium">Event quota</span>
-              <span className="font-mono tabular-nums text-[color:var(--bjork-text-muted)]">
-                8.2M / 10M
-              </span>
-            </div>
-            <div
-              role="meter"
-              aria-label="Event quota used"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={82}
-              aria-valuetext="82 percent used"
-              className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--bjork-surface-active)]"
-            >
-              <div className="h-full w-[82%] rounded-full bg-[var(--bjork-accent)]" />
-            </div>
-            <p className="mt-2 text-[11.5px] leading-snug text-[color:var(--bjork-text-muted)]">
-              Resets in 23 days.
-            </p>
-          </div>
-        )}
         <div
           className={cn("flex items-center gap-1", collapsed ? "flex-col" : "")}
         >
@@ -992,12 +409,7 @@ function SidebarContent({
               </span>
             )}
           </button>
-          {account ??
-            (!collapsed && (
-              <IconButton label="Help and support" size="sm">
-                <LifeBuoy />
-              </IconButton>
-            ))}
+          {account}
           {mode === "rail" && (
             <IconButton
               label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -1030,71 +442,6 @@ function WorkspaceMark() {
         <circle cx="10" cy="10" r="2.1" fill="var(--blk-accent-fill-ink)" />
       </svg>
     </span>
-  );
-}
-
-/* ----------------------------------------------------------------------------------------------------------
- * Range control: a radio group with roving focus.
- * -------------------------------------------------------------------------------------------------------- */
-
-export function RangeControl({
-  value,
-  onChange,
-}: {
-  value: DashboardRange;
-  onChange: (range: DashboardRange) => void;
-}) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const index = RANGES.findIndex((r) => r.id === value);
-  const onKeyDown = (event: ReactKeyboardEvent) => {
-    let next = index;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown")
-      next = (index + 1) % RANGES.length;
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
-      next = (index - 1 + RANGES.length) % RANGES.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = RANGES.length - 1;
-    else return;
-    event.preventDefault();
-    onChange(RANGES[next].id);
-    refs.current[next]?.focus();
-  };
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Date range"
-      onKeyDown={onKeyDown}
-      className="relative inline-grid grid-cols-4 rounded-[11px] border border-[color:var(--bjork-border)] bg-[var(--bjork-field-inset)] p-[3px] shadow-[var(--bjork-shadow-inset)]"
-    >
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-[3px] left-[3px] w-[calc((100%-6px)/4)] rounded-[8px] bg-[var(--bjork-surface)] shadow-[var(--bjork-shadow-surface),0_0_0_1px_var(--bjork-border)] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-        style={{ transform: `translateX(${index * 100}%)` }}
-      />
-      {RANGES.map((r, i) => (
-        <button
-          key={r.id}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          type="button"
-          role="radio"
-          aria-checked={r.id === value}
-          aria-label={r.long}
-          tabIndex={r.id === value ? 0 : -1}
-          onClick={() => onChange(r.id)}
-          className={cn(
-            "relative z-10 h-7 min-w-[46px] cursor-pointer rounded-[8px] px-2.5 font-mono text-[11.5px] font-medium tabular-nums transition-colors duration-150",
-            r.id === value
-              ? "text-[color:var(--bjork-text)]"
-              : "text-[color:var(--bjork-text-muted)] hover:text-[color:var(--bjork-text)]",
-            focusRing,
-          )}
-        >
-          {r.label}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -1753,403 +1100,6 @@ export function ChannelBreakdown({
         })}
       </ul>
     </section>
-  );
-}
-
-/* ----------------------------------------------------------------------------------------------------------
- * Orders table
- * -------------------------------------------------------------------------------------------------------- */
-
-const STATUS: Record<
-  OrderStatus,
-  { label: string; ink: string; soft: string }
-> = {
-  paid: {
-    label: "Paid",
-    ink: "var(--blk-success)",
-    soft: "var(--blk-success-soft)",
-  },
-  pending: {
-    label: "Pending",
-    ink: "var(--blk-warning)",
-    soft: "var(--blk-warning-soft)",
-  },
-  refunded: {
-    label: "Refunded",
-    ink: "var(--bjork-text-muted)",
-    soft: "var(--bjork-surface-active)",
-  },
-  failed: {
-    label: "Failed",
-    ink: "var(--blk-error)",
-    soft: "var(--blk-error-soft)",
-  },
-};
-
-type SortKey = "id" | "customer" | "date" | "amount";
-const PAGE_SIZE = 6;
-
-function OrdersTable({
-  orders,
-  query,
-  onQueryChange,
-  cents,
-  announce,
-}: {
-  orders: DashboardOrder[];
-  query: string;
-  onQueryChange: (q: string) => void;
-  cents: (v: number) => string;
-  announce: (message: string) => void;
-}) {
-  const [filter, setFilter] = useState<OrderStatus | "all">("all");
-  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
-    key: "date",
-    dir: "desc",
-  });
-  const [page, setPage] = useState(0);
-  const titleId = useId();
-
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const filtered = orders.filter(
-      (o) =>
-        (filter === "all" || o.status === filter) &&
-        (!q ||
-          o.customer.toLowerCase().includes(q) ||
-          o.id.toLowerCase().includes(q) ||
-          o.email.toLowerCase().includes(q)),
-    );
-    const dir = sort.dir === "asc" ? 1 : -1;
-    return [...filtered].sort((a, b) => {
-      const av = a[sort.key];
-      const bv = b[sort.key];
-      if (typeof av === "number" && typeof bv === "number")
-        return (av - bv) * dir;
-      return (
-        String(av).localeCompare(String(bv)) * dir ||
-        a.id.localeCompare(b.id) * -1
-      );
-    });
-  }, [orders, filter, query, sort]);
-
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const current = Math.min(page, pages - 1);
-  const visible = rows.slice(
-    current * PAGE_SIZE,
-    current * PAGE_SIZE + PAGE_SIZE,
-  );
-
-  // Back to the first page whenever the result set changes shape.
-  const shapeKey = `${filter}|${query}|${sort.key}|${sort.dir}`;
-  const [lastShape, setLastShape] = useState(shapeKey);
-  if (lastShape !== shapeKey) {
-    setLastShape(shapeKey);
-    setPage(0);
-  }
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { all: orders.length };
-    for (const o of orders) c[o.status] = (c[o.status] ?? 0) + 1;
-    return c;
-  }, [orders]);
-
-  const toggleSort = (key: SortKey) => {
-    const next = {
-      key,
-      dir:
-        sort.key === key && sort.dir === "desc"
-          ? ("asc" as const)
-          : ("desc" as const),
-    };
-    setSort(next);
-    announce(
-      `Sorted by ${key}, ${next.dir === "asc" ? "ascending" : "descending"}`,
-    );
-  };
-
-  const header = (key: SortKey, label: string, className?: string) => {
-    const isSorted = sort.key === key;
-    const Icon = !isSorted
-      ? ArrowUpDown
-      : sort.dir === "asc"
-        ? ArrowUp
-        : ArrowDown;
-    return (
-      <th
-        scope="col"
-        aria-sort={
-          isSorted ? (sort.dir === "asc" ? "ascending" : "descending") : "none"
-        }
-        className={cn("px-3 py-0 font-medium", className)}
-      >
-        <button
-          type="button"
-          onClick={() => toggleSort(key)}
-          className={cn(
-            "inline-flex h-9 cursor-pointer items-center gap-1 rounded-[6px] uppercase tracking-[0.06em] transition-colors hover:text-[color:var(--bjork-text)]",
-            isSorted && "text-[color:var(--bjork-text-medium)]",
-            focusRing,
-          )}
-        >
-          {label}
-          <Icon
-            aria-hidden="true"
-            className={cn("size-3", !isSorted && "opacity-50")}
-          />
-        </button>
-      </th>
-    );
-  };
-
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="min-w-0 rounded-[16px] border border-[color:var(--bjork-border)] bg-[var(--bjork-surface)] shadow-[var(--bjork-shadow-surface)]"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4">
-        <div className="flex items-baseline gap-2">
-          <h2 id={titleId} className="text-[13.5px] font-semibold">
-            Recent orders
-          </h2>
-          <span className="font-mono text-[11.5px] tabular-nums text-[color:var(--bjork-text-soft)]">
-            {rows.length}
-          </span>
-        </div>
-        <div
-          className="hide-scrollbar -mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1"
-          role="group"
-          aria-label="Filter by status"
-        >
-          {(["all", "paid", "pending", "refunded", "failed"] as const).map(
-            (s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={filter === s}
-                onClick={() => setFilter(s)}
-                className={cn(
-                  "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] transition-colors duration-150",
-                  filter === s
-                    ? "border-[color:var(--bjork-border-strong)] bg-[var(--bjork-surface-active)] text-[color:var(--bjork-text)]"
-                    : "border-transparent text-[color:var(--bjork-text-muted)] hover:bg-[var(--bjork-surface-hover)] hover:text-[color:var(--bjork-text)]",
-                  focusRing,
-                )}
-              >
-                {s !== "all" && (
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 rounded-full"
-                    style={{ background: STATUS[s].ink }}
-                  />
-                )}
-                {s === "all" ? "All" : STATUS[s].label}
-                <span className="font-mono text-[11px] tabular-nums text-[color:var(--bjork-text-soft)]">
-                  {counts[s] ?? 0}
-                </span>
-              </button>
-            ),
-          )}
-        </div>
-      </div>
-
-      <div className="px-4 pb-3 @2xl/main:hidden">
-        <label className="relative flex items-center">
-          <span className="sr-only">Search orders</span>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-2.5 size-[15px] text-[color:var(--bjork-text-soft)]"
-          />
-          <input
-            data-mobile-search
-            type="search"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="Search by name or order"
-            className="h-9 w-full rounded-[9px] border border-[color:var(--bjork-border)] bg-[var(--bjork-field)] pl-8 pr-3 text-[13px] outline-none placeholder:text-[color:var(--bjork-text-soft)] focus-visible:border-[color:var(--bjork-accent)] focus-visible:ring-[3px] focus-visible:ring-[color:var(--bjork-accent-soft)]"
-          />
-        </label>
-      </div>
-
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-0 border-collapse text-[13px]">
-          <caption className="sr-only">
-            Recent orders, sortable by column
-          </caption>
-          <thead>
-            <tr className="border-y border-[color:var(--bjork-border)] bg-[var(--bjork-panel)] text-left text-[11px] text-[color:var(--bjork-text-soft)]">
-              {header("id", "Order", "hidden @2xl/main:table-cell")}
-              {header("customer", "Customer")}
-              <th
-                scope="col"
-                className="px-3 font-medium uppercase tracking-[0.06em]"
-              >
-                Status
-              </th>
-              <th
-                scope="col"
-                className="hidden px-3 font-medium uppercase tracking-[0.06em] @4xl/main:table-cell"
-              >
-                Channel
-              </th>
-              {header("date", "Date", "hidden @3xl/main:table-cell")}
-              {header(
-                "amount",
-                "Amount",
-                "text-right [&>button]:flex-row-reverse",
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((o) => (
-              <tr
-                key={o.id}
-                className="group border-b border-[color:var(--bjork-border)] transition-colors duration-100 last:border-b-0 hover:bg-[var(--bjork-surface-hover)]"
-              >
-                <td className="hidden px-3 py-2.5 font-mono text-[12px] tabular-nums text-[color:var(--bjork-text-muted)] @2xl/main:table-cell">
-                  {o.id}
-                </td>
-                <td className="max-w-0 px-3 py-2.5 @2xl/main:max-w-none">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <InitialsAvatar name={o.customer} size={26} />
-                    <div className="min-w-0">
-                      <p className="truncate font-medium leading-tight">
-                        {o.customer}
-                      </p>
-                      <p className="truncate text-[11.5px] leading-tight text-[color:var(--bjork-text-muted)]">
-                        <span className="@2xl/main:hidden">{o.id} · </span>
-                        {o.email}
-                      </p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-3 py-2.5">
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[11.5px] font-medium"
-                    style={{
-                      background: STATUS[o.status].soft,
-                      color: STATUS[o.status].ink,
-                    }}
-                  >
-                    <StatusGlyph status={o.status} />
-                    {STATUS[o.status].label}
-                  </span>
-                </td>
-                <td className="hidden px-3 py-2.5 text-[color:var(--bjork-text-medium)] @4xl/main:table-cell">
-                  {o.channel}
-                </td>
-                <td className="hidden whitespace-nowrap px-3 py-2.5 tabular-nums text-[color:var(--bjork-text-medium)] @3xl/main:table-cell">
-                  {orderDate(o.date)}
-                </td>
-                <td
-                  className={cn(
-                    "whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums",
-                    o.status === "refunded" &&
-                      "text-[color:var(--bjork-text-muted)] line-through decoration-[color:var(--bjork-text-faint)]",
-                  )}
-                >
-                  {cents(o.amount)}
-                </td>
-              </tr>
-            ))}
-            {visible.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-10 text-center">
-                  <p className="text-[13px] font-medium">No orders match</p>
-                  <p className="mt-1 text-[12.5px] text-[color:var(--bjork-text-muted)]">
-                    Try another name or clear the filters.
-                  </p>
-                  <BlockButton
-                    size="sm"
-                    variant="secondary"
-                    className="mt-3"
-                    onClick={() => {
-                      setFilter("all");
-                      onQueryChange("");
-                    }}
-                  >
-                    Clear filters
-                  </BlockButton>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="flex items-center justify-between gap-3 border-t border-[color:var(--bjork-border)] px-4 py-2.5 text-[12px] text-[color:var(--bjork-text-muted)]">
-        <span className="tabular-nums">
-          {rows.length === 0
-            ? "0 results"
-            : `${current * PAGE_SIZE + 1}–${Math.min(rows.length, (current + 1) * PAGE_SIZE)} of ${rows.length}`}
-        </span>
-        <div className="flex items-center gap-1">
-          <IconButton
-            label="Previous page"
-            size="sm"
-            disabled={current === 0}
-            onClick={() => setPage(current - 1)}
-          >
-            <ChevronLeft />
-          </IconButton>
-          <span
-            className="min-w-[4.5ch] text-center font-mono tabular-nums"
-            aria-live="polite"
-          >
-            <span className="sr-only">Page </span>
-            {current + 1}/{pages}
-          </span>
-          <IconButton
-            label="Next page"
-            size="sm"
-            disabled={current >= pages - 1}
-            onClick={() => setPage(current + 1)}
-          >
-            <ChevronRight />
-          </IconButton>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function StatusGlyph({ status }: { status: OrderStatus }): ReactNode {
-  const common = {
-    width: 10,
-    height: 10,
-    viewBox: "0 0 10 10",
-    "aria-hidden": true,
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.6,
-    strokeLinecap: "round" as const,
-  };
-  if (status === "paid")
-    return (
-      <svg {...common}>
-        <path d="M2 5.2 4.1 7.2 8 2.8" strokeLinejoin="round" />
-      </svg>
-    );
-  if (status === "pending")
-    return (
-      <svg {...common}>
-        <circle cx="5" cy="5" r="3.6" />
-        <path d="M5 3.2V5l1.2.8" />
-      </svg>
-    );
-  if (status === "failed")
-    return (
-      <svg {...common}>
-        <path d="M2.8 2.8l4.4 4.4M7.2 2.8 2.8 7.2" />
-      </svg>
-    );
-  return (
-    <svg {...common}>
-      <path
-        d="M7.8 4.2A3 3 0 1 0 7.4 7M7.8 1.8v2.4H5.4"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
 

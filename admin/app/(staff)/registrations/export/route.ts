@@ -20,6 +20,7 @@ export async function GET(req: Request) {
   const found = await listRegistrations(
     (url.searchParams.get("search") || "").slice(0, 100),
     url.searchParams.get("status") || "",
+    null,
   );
   await db.execute(
     sql`INSERT INTO registration_audit_events(id,action,actor_type,actor_id) VALUES(${randomUUID()},'registration_export','organizer',${me.id})`,
@@ -32,8 +33,9 @@ export async function GET(req: Request) {
         r.public_registration_id,
         r.team_name,
         r.status === "revoked" ? "revoked" : r.waitlisted ? "waitlisted" : "confirmed",
-        r.created_at,
-        r.checked_in_at,
+        // ISO 8601 (UTC) so spreadsheets sort it as a date.
+        new Date(r.created_at).toISOString(),
+        r.checked_in_at && new Date(r.checked_in_at).toISOString(),
         ...[0, 1, 2].flatMap((i) => [r.members?.[i]?.name, r.members?.[i]?.email]),
       ]
         .map(csvCell)

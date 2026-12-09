@@ -47,7 +47,8 @@ const ranked = sql`(SELECT t.*, s.waitlisted FROM teams t JOIN team_standing s U
 
 export const FILTERS = ["confirmed", "waitlisted", "checked_in", "revoked"] as const;
 
-export const listRegistrations = (search: string, filter: string) =>
+// The page shows the newest 200; the CSV export passes null (LIMIT NULL is no limit) so it never drops teams.
+export const listRegistrations = (search: string, filter: string, limit: number | null = 200) =>
   rows<{
     public_registration_id: string;
     team_name: string;
@@ -66,7 +67,7 @@ export const listRegistrations = (search: string, filter: string) =>
         OR (${filter}='waitlisted' AND t.waitlisted)
         OR (${filter}='checked_in' AND t.checked_in_at IS NOT NULL)
         OR (${filter}='revoked' AND t.status='revoked'))
-      ORDER BY t.created_at DESC LIMIT 200`,
+      ORDER BY t.created_at DESC LIMIT ${limit}`,
   );
 
 export async function teamDetail(publicId: string, actorId: string) {
@@ -236,13 +237,19 @@ export async function saveEvaluation(
   await db.transaction(async (tx) => {
     const team = (
       await tx.execute(
-        sql`SELECT id,evaluated_at FROM teams WHERE submission_no=${submissionNo} AND status='registered' FOR UPDATE`,
+        sql`SELECT t.id,t.evaluated_at,t.evaluator_id,u.username AS scorer FROM teams t LEFT JOIN admin_users u ON u.id=t.evaluator_id
+          WHERE t.submission_no=${submissionNo} AND t.status='registered' FOR UPDATE OF t`,
       )
-    ).rows[0] as { id: string; evaluated_at: string | null } | undefined;
+    ).rows[0] as { id: string; evaluated_at: string | null; evaluator_id: string | null; scorer: string | null } | undefined;
     if (!team) throw new Refused("Submission not found.");
     const review = Boolean(team.evaluated_at);
+    // Rebalancing can hand a project to someone else mid-sheet; say so, and the sheet keeps what was entered.
     if (review && !actor.roles.includes("superadmin"))
-      throw new Refused("This score is locked. Only a superadmin can change it.");
+      throw new Refused(
+        team.evaluator_id === actor.id
+          ? "You already scored this project. It is locked; only a superadmin can change it."
+          : `${team.scorer ?? "Another evaluator"} scored this project first, so yours was not saved (your entries are still on screen). Only a superadmin can change it.`,
+      );
     if (!review && !actor.roles.includes("evaluator")) throw new Refused("Only evaluators can score projects.");
     await tx.execute(
       sql`UPDATE teams SET scores=${sql.param(data.scores)}::smallint[],compliance=${data.compliance},eval_notes=${data.notes || null},

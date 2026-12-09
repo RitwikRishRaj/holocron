@@ -4,7 +4,7 @@ import { can, isAdmin } from "@/lib/roles";
 import { balance, listEvaluators, listSubmissions } from "@/lib/ops";
 import { MAX } from "@/lib/rubric";
 import { cn } from "@/lib/utils";
-import { Badge, PageHeader, Panel } from "@/components/ui/page";
+import { Badge, Empty, PageHeader, Panel } from "@/components/ui/page";
 import { ScoreSheet } from "./ScoreSheet";
 import { EvaluateToggle } from "./EvaluateToggle";
 
@@ -108,9 +108,9 @@ export default async function Evaluation({
       </section>
 
       {all.length === 0 ? (
-        <div className="grid min-h-[240px] place-items-center rounded-[16px] border border-dashed border-[color:var(--bjork-border-strong)] text-[13px] text-[color:var(--bjork-text-muted)]">
+        <Empty>
           No submissions yet.
-        </div>
+        </Empty>
       ) : (
         <div className="grid items-start gap-3 @4xl/main:grid-cols-[260px_minmax(0,1fr)]">
           <Panel className="p-2 @4xl/main:sticky @4xl/main:top-4">
@@ -141,9 +141,9 @@ export default async function Evaluation({
               editable={current.evaluated_at ? superadmin : evaluator}
             />
           ) : (
-            <div className="grid min-h-[240px] place-items-center rounded-[16px] border border-dashed border-[color:var(--bjork-border-strong)] text-[13px] text-[color:var(--bjork-text-muted)]">
+            <Empty>
               {evaluator ? "Nothing waiting for you." : "Pick a submission to read its scores."}
-            </div>
+            </Empty>
           )}
         </div>
       )}

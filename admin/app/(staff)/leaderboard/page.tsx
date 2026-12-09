@@ -2,7 +2,7 @@ import { currentStaff } from "@/lib/session";
 import { can, isAdmin } from "@/lib/roles";
 import { listSubmissions } from "@/lib/ops";
 import { COMPLIANCE, MAX, RUBRIC, categoryTotals, classify } from "@/lib/rubric";
-import { Badge, PageHeader, Panel, td, th } from "@/components/ui/page";
+import { Badge, Empty, PageHeader, Panel, td, th } from "@/components/ui/page";
 
 export default async function Leaderboard() {
   const me = await currentStaff();
@@ -21,9 +21,9 @@ export default async function Leaderboard() {
         description={`${board.length} of ${all.length} submissions scored, out of ${MAX}. Compliance is shown beside the score, never deducted from it.`}
       />
       {board.length === 0 ? (
-        <div className="grid min-h-[240px] place-items-center rounded-[16px] border border-dashed border-[color:var(--bjork-border-strong)] text-[13px] text-[color:var(--bjork-text-muted)]">
+        <Empty>
           No scores yet.
-        </div>
+        </Empty>
       ) : (
         <Panel>
           <div className="overflow-x-auto">
