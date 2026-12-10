@@ -20,6 +20,7 @@ export function Overview({
   today,
   years,
   cap,
+  auto,
   confirmed,
   waitlisted,
   submitted,
@@ -29,6 +30,7 @@ export function Overview({
   today: string;
   years: { label: string; value: number }[];
   cap: number;
+  auto: number;
   confirmed: number;
   waitlisted: number;
   submitted: number;
@@ -75,7 +77,7 @@ export function Overview({
           </div>
           <p className="mt-2 text-[12px] tabular-nums text-[color:var(--bjork-text-muted)]">
             {fmt(confirmed)} of {cap} places confirmed
-            {confirmed >= cap ? "; new teams join the waitlist" : ""}
+            {confirmed >= auto ? ` · new teams join the waitlist${confirmed < cap ? `; ${cap - confirmed} left to admit by hand` : ""}` : ""}
           </p>
         </article>
         <article className={card}>

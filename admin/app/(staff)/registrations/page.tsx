@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Download, Search, X } from "lucide-react";
 import { currentStaff } from "@/lib/session";
 import { can } from "@/lib/roles";
-import { FILTERS, WAITLIST_CAP, listRegistrations, teamDetail } from "@/lib/ops";
+import { CAPACITY, FILTERS, WAITLIST_CAP, listRegistrations, teamDetail } from "@/lib/ops";
 import { Badge, PageHeader, Panel, td, th, when } from "@/components/ui/page";
 import { fieldClass } from "@/components/ui/app-dashboard-shell-utils/app-block-kit";
 import { TeamActions } from "./TeamActions";
@@ -45,7 +45,7 @@ export default async function Registrations({
         description={
           <>
             Every team that has registered. Open a team to see its members or revoke it{superadmin ? ", admit it from the waitlist or delete it" : ""}. The first{" "}
-            {WAITLIST_CAP} teams are confirmed; later teams are waitlisted.
+            {WAITLIST_CAP} teams are confirmed; later teams are waitlisted, and a superadmin can admit them by hand up to {CAPACITY}.
             <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
               {YEAR.map((y) => (
                 <span key={y.label} className="inline-flex items-center gap-1.5">

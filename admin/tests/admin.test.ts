@@ -193,6 +193,13 @@ describe("waitlist", () => {
     expect((await ops.inspectTicket(next.token)).status).toBe("valid");
     expect((await ops.inspectTicket(extra.token)).status).toBe("waitlisted");
     expect((await ops.inspectTicket(last.token)).status).toBe("valid");
+    // Hand admissions stop at CAPACITY.
+    while ((await ops.overview()).confirmed < ops.CAPACITY) {
+      const t = await seedTeam();
+      await ops.admit(t.publicId, superId);
+    }
+    await expect(ops.admit(extra.publicId, superId)).rejects.toThrow(`All ${ops.CAPACITY} places`);
+    expect((await ops.inspectTicket(extra.token)).status).toBe("waitlisted");
     // Deleting removes the team and its members.
     await ops.deleteTeam(extra.publicId, superId);
     expect((await ops.inspectTicket(extra.token)).status).toBe("invalid");

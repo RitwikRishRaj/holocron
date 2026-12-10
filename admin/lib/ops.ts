@@ -43,6 +43,8 @@ export async function removeStaff(id: string) {
 
 // Display only: the rule itself lives in the team_standing view (applicants/migrations/006), shared by both apps.
 export const WAITLIST_CAP = 100;
+// Hard ceiling for hand admissions: places WAITLIST_CAP+1..CAPACITY are filled only by a superadmin admitting from the waitlist.
+export const CAPACITY = 120;
 const ranked = sql`(SELECT t.*, s.waitlisted FROM teams t JOIN team_standing s USING (id))`;
 
 export const FILTERS = ["confirmed", "waitlisted", "checked_in", "revoked"] as const;
@@ -111,14 +113,19 @@ export async function revoke(publicId: string, actorId: string) {
   });
 }
 
-// Superadmin only (checked in the action). Admitted teams are confirmed on top of the cap.
+// Superadmin only (checked in the action). Admitted teams are confirmed on top of the cap, up to CAPACITY.
+// shortcut: two superadmins admitting at the same instant could both take the last place; add a lock if that happens.
 export async function admit(publicId: string, actorId: string) {
+  const confirmed = sql`(SELECT count(*) FROM ${ranked} r WHERE r.status='registered' AND NOT r.waitlisted)`;
   const row = (
     await rows<{ id: string }>(
-      sql`UPDATE teams SET admitted=true,updated_at=now() WHERE public_registration_id=${publicId} AND id IN (SELECT id FROM team_standing WHERE waitlisted) RETURNING id`,
+      sql`UPDATE teams SET admitted=true,updated_at=now() WHERE public_registration_id=${publicId} AND id IN (SELECT id FROM team_standing WHERE waitlisted) AND ${confirmed} < ${CAPACITY} RETURNING id`,
     )
   )[0];
-  if (!row) throw new Refused("This team is not on the waitlist.");
+  if (!row) {
+    const [{ n }] = await rows<{ n: number }>(sql`SELECT ${confirmed}::int AS n`);
+    throw new Refused(n >= CAPACITY ? `All ${CAPACITY} places are confirmed.` : "This team is not on the waitlist.");
+  }
   await db.execute(
     sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${row.id},'admitted_from_waitlist','organizer',${actorId})`,
   );
@@ -298,7 +305,8 @@ export async function overview() {
   )[0].d;
   return {
     today,
-    cap: WAITLIST_CAP,
+    cap: CAPACITY,
+    auto: WAITLIST_CAP,
     ...standing[0],
     daily: Object.fromEntries(days.map(({ day, ...counts }) => [day, counts])),
     years: years.map((y) => ({ label: ["First", "Second", "Third", "Fourth"][y.academic_year - 1] + " year", value: y.n })),
