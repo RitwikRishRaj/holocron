@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   ScanLine,
   ShieldCheck,
+  Ticket,
   Trophy,
   UsersRound,
 } from "lucide-react";
@@ -19,7 +20,10 @@ const MAIN = [
   { id: "/evaluation", label: "Evaluation", icon: ClipboardCheck },
   { id: "/leaderboard", label: "Leaderboard", icon: Trophy },
 ];
-const ADMIN = [{ id: "/staff", label: "Staff", icon: ShieldCheck }];
+const ADMIN = [
+  { id: "/staff", label: "Staff", icon: ShieldCheck },
+  { id: "/tickets", label: "Tickets", icon: Ticket },
+];
 
 /** The dashboard shell with navigation limited to the pages this account's roles can open. */
 export function StaffShell({

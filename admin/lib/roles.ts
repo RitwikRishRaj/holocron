@@ -13,12 +13,16 @@ export const PAGES = {
   "/check-in": ["receptionist"],
   "/registrations": [],
   "/staff": [],
+  "/tickets": [],
 } as const satisfies Record<string, readonly Role[]>;
 export type Page = keyof typeof PAGES;
 
 export const isAdmin = (roles: readonly Role[]) =>
   roles.includes("superadmin") || roles.includes("admin");
+// Handing out ticket links is superadmin only, so admins do not get these pages.
+const SUPERADMIN_ONLY: readonly Page[] = ["/tickets"];
 export const can = (roles: readonly Role[], page: Page) =>
+  SUPERADMIN_ONLY.includes(page) ? roles.includes("superadmin") :
   isAdmin(roles) ||
   (PAGES[page] as readonly Role[]).some((r) => roles.includes(r));
 

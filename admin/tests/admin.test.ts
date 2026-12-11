@@ -82,6 +82,8 @@ describe("roles", () => {
     expect(can(["receptionist"], "/check-in")).toBe(true);
     expect(can(["receptionist"], "/registrations")).toBe(false);
     expect(can(["evaluator"], "/leaderboard")).toBe(true);
+    expect(can(["superadmin"], "/tickets")).toBe(true);
+    expect(can(["admin", "evaluator", "receptionist"], "/tickets")).toBe(false);
     expect(can(["receptionist"], "/leaderboard")).toBe(false);
     expect(can(["evaluator", "receptionist"], "/check-in")).toBe(true);
     expect(can(["evaluator", "receptionist"], "/evaluation")).toBe(true);
@@ -351,4 +353,35 @@ describe("server actions", () => {
     expect((await db.execute(sql`SELECT 1 FROM admin_sessions WHERE token_hash='old'`)).rows).toHaveLength(0);
     expect((await db.execute(sql`SELECT 1 FROM rate_limits WHERE key='old'`)).rows).toHaveLength(0);
   });
+});
+
+describe("ticket links", () => {
+  it("draws a team's ticket only through an unexpired signed link, with the check-in token the scanner accepts", async () => {
+    const { ticketLink, configured, credential } = await import("@/lib/tickets");
+    const { GET } = await import("@/app/t/[code]/route");
+    delete process.env.TOKEN_SECRET;
+    expect(configured()).toBe(false);
+    process.env.TOKEN_SECRET = "synthetic-test-secret-at-least-thirty-two-characters";
+    process.env.APPLICANTS_ORIGIN = "https://apply.example/";
+    const { publicId } = await seedTeam();
+    const get = (url: string) => GET(new Request(url), { params: Promise.resolve({ code: publicId }) });
+    const { url } = await ticketLink(publicId, "https://admin.example");
+    expect(url).toMatch(new RegExp(`^https://admin.example/t/${publicId}\\?exp=\\d{10}&sig=`));
+    const png = await get(url);
+    expect(png.status).toBe(200);
+    expect(png.headers.get("content-type")).toBe("image/png");
+    expect((await get(`${url}&format=pdf`)).headers.get("content-type")).toBe("application/pdf");
+    expect((await get(url.replace(/sig=.*/, "sig=forged"))).status).toBe(403);
+    const old = await ticketLink(publicId, "https://admin.example", Date.now() - 11 * 60_000);
+    expect((await get(old.url)).status).toBe(403);
+    // The QR printed on the ticket is the applicants verify URL, and check-in accepts it.
+    const team = (await ops.ticketTeam(publicId))!;
+    await db.execute(sql`UPDATE teams SET ticket_hash=${hash(credential("ticket", team.id))} WHERE id=${team.id}`);
+    const sharp = (await import("sharp")).default, jsQR = (await import("jsqr")).default;
+    const { data, info } = await sharp(Buffer.from(await (await get(url)).arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const qr = jsQR(new Uint8ClampedArray(data), info.width, info.height)!.data;
+    expect(qr).toMatch(/^https:\/\/apply\.example\/verify\//);
+    // Earlier tests fill the event, so this team may be waitlisted; "invalid" would mean the token is wrong.
+    expect((await ops.inspectTicket(tokenFrom(qr)!)).registrationId).toBe(publicId);
+  }, 30000);
 });

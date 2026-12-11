@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db, rows, sql } from "./db";
 import { hash, newPin, passwordHash } from "./crypto";
+import type { TicketTeam } from "./tickets";
 import type { Role, Staff } from "./roles";
 import type { Compliance } from "./rubric";
 
@@ -71,6 +72,24 @@ export const listRegistrations = (search: string, filter: string, limit: number 
         OR (${filter}='revoked' AND t.status='revoked'))
       ORDER BY t.created_at DESC LIMIT ${limit}`,
   );
+
+// The Tickets page passes actorId (each issued link is audited); the public download route does not.
+export async function ticketTeam(publicId: string, actorId?: string): Promise<TicketTeam | undefined> {
+  const team = (
+    await rows<Omit<TicketTeam, "members">>(
+      sql`SELECT id,public_registration_id,team_name,status,waitlisted,checked_in_at FROM ${ranked} t WHERE public_registration_id=${publicId}`,
+    )
+  )[0];
+  if (!team) return;
+  if (actorId)
+    await db.execute(
+      sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${team.id},'ticket_link_issued','organizer',${actorId})`,
+    );
+  const members = await rows<TicketTeam["members"][number]>(
+    sql`SELECT full_name,is_team_leader FROM participants WHERE team_id=${team.id} ORDER BY position`,
+  );
+  return { ...team, members };
+}
 
 export async function teamDetail(publicId: string, actorId: string) {
   const team = (

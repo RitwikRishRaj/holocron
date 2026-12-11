@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   turbopack: { root: process.cwd() },
   serverExternalPackages: ["pg"],
-  // DATABASE_URL points at certs/supabase-ca.crt by path; ship it with serverless bundles (e.g. Vercel).
-  outputFileTracingIncludes: { "/**/*": ["./certs/**/*"] },
+  // Files read by path at runtime: the Supabase CA (DATABASE_URL) and the ticket fonts and logo.
+  outputFileTracingIncludes: { "/**/*": ["./certs/**/*", "./public/fonts/**/*", "./public/brand/**/*"] },
   async headers() {
     return [
       {
