@@ -44,11 +44,9 @@ export async function removeStaff(id: string) {
 
 // Display only: the rule itself lives in the team_standing view (applicants/migrations/006), shared by both apps.
 export const WAITLIST_CAP = 100;
-// Hard ceiling for hand admissions: places WAITLIST_CAP+1..CAPACITY are filled only by a superadmin admitting from the waitlist.
-export const CAPACITY = 120;
 const ranked = sql`(SELECT t.*, s.waitlisted FROM teams t JOIN team_standing s USING (id))`;
 
-export const FILTERS = ["confirmed", "waitlisted", "checked_in", "revoked"] as const;
+export const FILTERS = ["confirmed", "waitlisted", "checked_in", "checked_in_2", "revoked"] as const;
 
 // The page shows the newest 200; the CSV export passes null (LIMIT NULL is no limit) so it never drops teams.
 export const listRegistrations = (search: string, filter: string, limit: number | null = 200) =>
@@ -59,9 +57,10 @@ export const listRegistrations = (search: string, filter: string, limit: number 
     waitlisted: boolean;
     created_at: string;
     checked_in_at: string | null;
+    second_checked_in_at: string | null;
     members: { name: string; year: number; email: string }[];
   }>(
-    sql`SELECT t.public_registration_id,t.team_name,t.status,t.waitlisted,t.created_at,t.checked_in_at,
+    sql`SELECT t.public_registration_id,t.team_name,t.status,t.waitlisted,t.created_at,t.checked_in_at,t.second_checked_in_at,
       (SELECT json_agg(json_build_object('name',p.full_name,'year',p.academic_year,'email',p.email) ORDER BY p.position) FROM participants p WHERE p.team_id=t.id) AS members
       FROM ${ranked} t
       WHERE (${search}='' OR t.team_name ILIKE ${"%" + search + "%"} OR t.public_registration_id ILIKE ${"%" + search + "%"})
@@ -69,6 +68,7 @@ export const listRegistrations = (search: string, filter: string, limit: number 
         OR (${filter}='confirmed' AND t.status='registered' AND NOT t.waitlisted)
         OR (${filter}='waitlisted' AND t.waitlisted)
         OR (${filter}='checked_in' AND t.checked_in_at IS NOT NULL)
+        OR (${filter}='checked_in_2' AND t.second_checked_in_at IS NOT NULL)
         OR (${filter}='revoked' AND t.status='revoked'))
       ORDER BY t.created_at DESC LIMIT ${limit}`,
   );
@@ -132,19 +132,14 @@ export async function revoke(publicId: string, actorId: string) {
   });
 }
 
-// Superadmin only (checked in the action). Admitted teams are confirmed on top of the cap, up to CAPACITY.
-// shortcut: two superadmins admitting at the same instant could both take the last place; add a lock if that happens.
+// Superadmin only (checked in the action). Admitted teams are confirmed on top of the cap, with no upper limit.
 export async function admit(publicId: string, actorId: string) {
-  const confirmed = sql`(SELECT count(*) FROM ${ranked} r WHERE r.status='registered' AND NOT r.waitlisted)`;
   const row = (
     await rows<{ id: string }>(
-      sql`UPDATE teams SET admitted=true,updated_at=now() WHERE public_registration_id=${publicId} AND id IN (SELECT id FROM team_standing WHERE waitlisted) AND ${confirmed} < ${CAPACITY} RETURNING id`,
+      sql`UPDATE teams SET admitted=true,updated_at=now() WHERE public_registration_id=${publicId} AND id IN (SELECT id FROM team_standing WHERE waitlisted) RETURNING id`,
     )
   )[0];
-  if (!row) {
-    const [{ n }] = await rows<{ n: number }>(sql`SELECT ${confirmed}::int AS n`);
-    throw new Refused(n >= CAPACITY ? `All ${CAPACITY} places are confirmed.` : "This team is not on the waitlist.");
-  }
+  if (!row) throw new Refused("This team is not on the waitlist.");
   await db.execute(
     sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${row.id},'admitted_from_waitlist','organizer',${actorId})`,
   );
@@ -163,45 +158,69 @@ export async function deleteTeam(publicId: string, actorId: string) {
 
 /* ------------------------------------------------------------- check-in -- */
 
+// Which half the door is checking (event_state, migration 010). A superadmin flips it on the Check-in page.
+export const checkInHalf = async () =>
+  (await rows<{ half: 1 | 2 }>(sql`SELECT check_in_half AS half FROM event_state`))[0].half;
+export async function setCheckInHalf(half: 1 | 2) {
+  await db.execute(sql`UPDATE event_state SET check_in_half=${half}`);
+}
+
 export async function inspectTicket(token: string) {
-  const r = (
-    await rows<{
+  const [r, half] = await Promise.all([
+    rows<{
       status: string;
       waitlisted: boolean;
       public_registration_id: string;
       team_name: string;
       checked_in_at: string | null;
+      second_checked_in_at: string | null;
     }>(
-      sql`SELECT status,waitlisted,public_registration_id,team_name,checked_in_at FROM ${ranked} t WHERE ticket_hash=${hash(token)}`,
-    )
-  )[0];
-  if (!r) return { status: "invalid" as const };
+      sql`SELECT status,waitlisted,public_registration_id,team_name,checked_in_at,second_checked_in_at FROM ${ranked} t WHERE ticket_hash=${hash(token)}`,
+    ).then((x) => x[0]),
+    checkInHalf(),
+  ]);
+  if (!r) return { status: "invalid" as const, half };
   return {
     status:
       r.status === "revoked"
         ? ("revoked" as const)
-        : r.checked_in_at
-          ? ("already_checked_in" as const)
-          : r.waitlisted
-            ? ("waitlisted" as const)
-            : ("valid" as const),
+        : half === 2
+          ? !r.checked_in_at
+            ? ("missed_first_half" as const)
+            : r.second_checked_in_at
+              ? ("already_checked_in" as const)
+              : ("valid" as const)
+          : r.checked_in_at
+            ? ("already_checked_in" as const)
+            : r.waitlisted
+              ? ("waitlisted" as const)
+              : ("valid" as const),
+    half,
     registrationId: r.public_registration_id,
     teamName: r.team_name,
-    checkedInAt: r.checked_in_at,
+    checkedInAt: half === 2 ? r.second_checked_in_at : r.checked_in_at,
   };
 }
 
 export async function checkIn(token: string, actorId: string) {
   const admitted = await db.transaction(async (tx) => {
-    // One conditional UPDATE: concurrent scans cannot both admit the team.
+    // One conditional UPDATE per half, each re-checking the half: concurrent scans or a flip mid-scan cannot admit wrongly.
     const row = (
       await tx.execute(
-        sql`UPDATE teams SET checked_in_at=now(),checked_in_by=${actorId} WHERE ticket_hash=${hash(token)} AND status<>'revoked' AND checked_in_at IS NULL RETURNING id`,
+        sql`UPDATE teams SET
+          checked_in_at=CASE WHEN h.half=1 THEN now() ELSE checked_in_at END,
+          checked_in_by=CASE WHEN h.half=1 THEN ${actorId}::uuid ELSE checked_in_by END,
+          second_checked_in_at=CASE WHEN h.half=2 THEN now() ELSE second_checked_in_at END,
+          second_checked_in_by=CASE WHEN h.half=2 THEN ${actorId}::uuid ELSE second_checked_in_by END
+          FROM (SELECT check_in_half AS half FROM event_state) h
+          WHERE ticket_hash=${hash(token)} AND status<>'revoked'
+            AND ((h.half=1 AND checked_in_at IS NULL) OR (h.half=2 AND checked_in_at IS NOT NULL AND second_checked_in_at IS NULL))
+          RETURNING teams.id, h.half`,
       )
-    ).rows[0] as { id: string } | undefined;
+    ).rows[0] as { id: string; half: number } | undefined;
     if (row)
       await tx.execute(
-        sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${row.id},'checked_in','organizer',${actorId})`,
+        sql`INSERT INTO registration_audit_events(id,team_id,action,actor_type,actor_id) VALUES(${randomUUID()},${row.id},${row.half === 2 ? "checked_in_second_half" : "checked_in"},'organizer',${actorId})`,
       );
     return row;
   });
@@ -212,7 +231,9 @@ export async function checkIn(token: string, actorId: string) {
       ? "This team is already checked in."
       : status === "revoked"
         ? "This ticket is revoked."
-        : "Invalid ticket.",
+        : status === "missed_first_half"
+          ? "This team did not check in during the first half, so it cannot check in now."
+          : "Invalid ticket.",
   );
 }
 
@@ -322,8 +343,7 @@ export async function overview() {
   )[0].d;
   return {
     today,
-    cap: CAPACITY,
-    auto: WAITLIST_CAP,
+    cap: WAITLIST_CAP,
     ...standing[0],
     daily: Object.fromEntries(days.map(({ day, ...counts }) => [day, counts])),
     years: years.map((y) => ({ label: ["First", "Second", "Third", "Fourth"][y.academic_year - 1] + " year", value: y.n })),

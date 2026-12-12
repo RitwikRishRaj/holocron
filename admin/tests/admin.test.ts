@@ -160,6 +160,27 @@ describe("revocation and check-in", () => {
     await expect(ops.revoke(publicId, superId)).rejects.toThrow("already revoked");
     expect((await ops.inspectTicket("z".repeat(43))).status).toBe("invalid");
   });
+  it("in the second half admits only first-half teams, once each, and nobody new", async () => {
+    const first = await seedTeam(), missed = await seedTeam(), revoked = await seedTeam();
+    await ops.checkIn(first.token, superId);
+    await ops.checkIn(revoked.token, superId);
+    await ops.revoke(revoked.publicId, superId);
+    await ops.setCheckInHalf(2);
+    try {
+      expect(await ops.checkInHalf()).toBe(2);
+      expect((await ops.inspectTicket(first.token)).status).toBe("valid");
+      expect((await ops.inspectTicket(missed.token)).status).toBe("missed_first_half");
+      await expect(ops.checkIn(missed.token, superId)).rejects.toThrow("did not check in during the first half");
+      await expect(ops.checkIn(revoked.token, superId)).rejects.toThrow("revoked");
+      const both = await Promise.allSettled([ops.checkIn(first.token, superId), ops.checkIn(first.token, superId)]);
+      expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect((await ops.inspectTicket(first.token)).status).toBe("already_checked_in");
+      expect((await ops.listRegistrations(first.publicId, "checked_in_2")).map((r) => r.public_registration_id)).toEqual([first.publicId]);
+      expect(await ops.listRegistrations(missed.publicId, "checked_in")).toHaveLength(0);
+    } finally {
+      await ops.setCheckInHalf(1);
+    }
+  });
   it("revocation releases member identities", async () => {
     const { publicId } = await seedTeam();
     await ops.revoke(publicId, superId);
@@ -200,13 +221,6 @@ describe("waitlist", () => {
     expect((await ops.inspectTicket(next.token)).status).toBe("valid");
     expect((await ops.inspectTicket(extra.token)).status).toBe("waitlisted");
     expect((await ops.inspectTicket(last.token)).status).toBe("valid");
-    // Hand admissions stop at CAPACITY.
-    while ((await ops.overview()).confirmed < ops.CAPACITY) {
-      const t = await seedTeam();
-      await ops.admit(t.publicId, superId);
-    }
-    await expect(ops.admit(extra.publicId, superId)).rejects.toThrow(`All ${ops.CAPACITY} places`);
-    expect((await ops.inspectTicket(extra.token)).status).toBe("waitlisted");
     // Deleting removes the team and its members.
     await ops.deleteTeam(extra.publicId, superId);
     expect((await ops.inspectTicket(extra.token)).status).toBe("invalid");
@@ -333,6 +347,8 @@ describe("server actions", () => {
     expect(await logIn(admin.username, admin.pin)).toBe(true);
     expect(await actions.deleteTeam(team.publicId)).toEqual({ ok: false, error: "Only a superadmin can do this." });
     expect(await actions.admitTeam(team.publicId)).toEqual({ ok: false, error: "Only a superadmin can do this." });
+    expect(await actions.setCheckInHalf(2)).toEqual({ ok: false, error: "Only a superadmin can do this." });
+    expect(await ops.checkInHalf()).toBe(1);
     expect((await ops.inspectTicket(team.token)).status).not.toBe("invalid");
     jar.clear();
     const desk = await ops.createStaff("desk-only", ["receptionist"]);

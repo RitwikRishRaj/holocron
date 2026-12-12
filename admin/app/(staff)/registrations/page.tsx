@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Download, Search, X } from "lucide-react";
 import { currentStaff } from "@/lib/session";
 import { can } from "@/lib/roles";
-import { CAPACITY, FILTERS, WAITLIST_CAP, listRegistrations, teamDetail } from "@/lib/ops";
+import { FILTERS, WAITLIST_CAP, listRegistrations, teamDetail } from "@/lib/ops";
 import { Badge, PageHeader, Panel, td, th, when } from "@/components/ui/page";
 import { fieldClass } from "@/components/ui/app-dashboard-shell-utils/app-block-kit";
 import { TeamActions } from "./TeamActions";
@@ -10,7 +10,8 @@ import { TeamActions } from "./TeamActions";
 const FILTER_LABEL: Record<(typeof FILTERS)[number], string> = {
   confirmed: "Confirmed",
   waitlisted: "Waitlisted",
-  checked_in: "Checked in",
+  checked_in: "Checked in (first half)",
+  checked_in_2: "Checked in (second half)",
   revoked: "Revoked",
 };
 // Academic year colour coding: 1st blue, 2nd green, 3rd yellow, 4th orange (shared by the legend and the members column).
@@ -45,7 +46,7 @@ export default async function Registrations({
         description={
           <>
             Every team that has registered. Open a team to see its members or revoke it{superadmin ? ", admit it from the waitlist or delete it" : ""}. The first{" "}
-            {WAITLIST_CAP} teams are confirmed; later teams are waitlisted, and a superadmin can admit them by hand up to {CAPACITY}.
+            {WAITLIST_CAP} teams are confirmed; later teams are waitlisted, and a superadmin can admit any of them by hand.
             <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
               {YEAR.map((y) => (
                 <span key={y.label} className="inline-flex items-center gap-1.5">
@@ -166,6 +167,7 @@ export default async function Registrations({
                 <th scope="col" className={th}>Status</th>
                 <th scope="col" className={`${th} hidden @3xl/main:table-cell`}>Registered</th>
                 <th scope="col" className={`${th} hidden @3xl/main:table-cell`}>Checked in</th>
+                <th scope="col" className={`${th} hidden @3xl/main:table-cell`}>Second half</th>
               </tr>
             </thead>
             <tbody>
@@ -219,6 +221,9 @@ export default async function Registrations({
                   </td>
                   <td className={`${td} hidden whitespace-nowrap tabular-nums text-[color:var(--bjork-text-medium)] @3xl/main:table-cell`}>
                     {r.checked_in_at ? when(r.checked_in_at) : "—"}
+                  </td>
+                  <td className={`${td} hidden whitespace-nowrap tabular-nums text-[color:var(--bjork-text-medium)] @3xl/main:table-cell`}>
+                    {r.second_checked_in_at ? when(r.second_checked_in_at) : "—"}
                   </td>
                 </tr>
               ))}

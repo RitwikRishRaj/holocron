@@ -13,6 +13,7 @@ const LABEL: Record<Ticket["status"], string> = {
   revoked: "Revoked · do not admit",
   waitlisted: "Waitlisted · may check in",
   invalid: "Unknown · do not admit",
+  missed_first_half: "Missed the first half · do not admit",
 };
 // jsQR is CPU-bound; decoding a downscaled frame keeps phones responsive.
 const MAX_WIDTH = 640;
@@ -102,7 +103,7 @@ export function Scanner() {
     const r = await checkIn(ticket.token);
     setBusy(false);
     if (r.ok) {
-      setMessage(`${ticket.teamName} checked in.`);
+      setMessage(`${ticket.teamName} checked in${ticket.half === 2 ? " for the second half" : ""}.`);
       setTicket({ ...ticket, status: "already_checked_in" } as Ticket);
     } else setMessage(r.error);
   }
@@ -155,7 +156,10 @@ export function Scanner() {
       <Panel aria-live="polite" className="p-5">
         {ticket ? (
           <>
-            <Badge tone={tone}>{LABEL[ticket.status]}</Badge>
+            <Badge tone={tone}>
+              {ticket.half === 2 && ticket.status !== "invalid" && ticket.status !== "revoked" ? "Second half · " : ""}
+              {LABEL[ticket.status]}
+            </Badge>
             <h2 className="mt-3 text-[19px] font-semibold tracking-[-0.01em]">
               {ticket.teamName ?? "Unknown ticket"}
             </h2>

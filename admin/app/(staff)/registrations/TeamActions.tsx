@@ -10,7 +10,7 @@ const ACTIONS = {
     label: "Admit from waitlist",
     icon: CircleCheck,
     variant: "primary",
-    ask: "Admit this team? It takes one of the places above the automatic 100.",
+    ask: "Admit this team? It is confirmed on top of the automatic 100.",
     done: "Admitted.",
   },
   revoke: {

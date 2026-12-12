@@ -12,3 +12,5 @@ Authoritative schema: `migrations/001_initial.sql`. `scripts/migrate.ts` applies
 Partial unique indexes cover normalized team name, roll, and email for active registrations. Name normalization: NFKC, trim, whitespace collapse, lowercase. Email: trim and lowercase; roll: trim and uppercase. Revocation atomically releases participant constraints and the team name. Revoked tickets remain revoked; new registrations receive new IDs. No self-service cancellation is exposed.
 
 A roster deletion without team deletion fails the deferred constraint. Retention deletion deletes teams (cascading private records); audit team references become null. Preserve or anonymize actor audit records according to approved policy. Backup retention must match the published privacy policy.
+
+`010` adds the second-half check-in (`teams.second_checked_in_at`/`second_checked_in_by`, only after a first-half check-in) and the one-row `event_state` table holding which half the door is checking.

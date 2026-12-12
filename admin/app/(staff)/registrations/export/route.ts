@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     sql`INSERT INTO registration_audit_events(id,action,actor_type,actor_id) VALUES(${randomUUID()},'registration_export','organizer',${me.id})`,
   );
   const csv = [
-    "Registration ID,Team,Status,Registered,Checked in,Member 1,Member 1 email,Member 2,Member 2 email,Member 3,Member 3 email",
+    "Registration ID,Team,Status,Registered,Checked in,Checked in (second half),Member 1,Member 1 email,Member 2,Member 2 email,Member 3,Member 3 email",
     // Explicit columns: names and emails only, no roll numbers or phones. Every export is audited.
     ...found.map((r) =>
       [
@@ -36,6 +36,7 @@ export async function GET(req: Request) {
         // ISO 8601 (UTC) so spreadsheets sort it as a date.
         new Date(r.created_at).toISOString(),
         r.checked_in_at && new Date(r.checked_in_at).toISOString(),
+        r.second_checked_in_at && new Date(r.second_checked_in_at).toISOString(),
         ...[0, 1, 2].flatMap((i) => [r.members?.[i]?.name, r.members?.[i]?.email]),
       ]
         .map(csvCell)

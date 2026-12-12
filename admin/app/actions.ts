@@ -134,6 +134,15 @@ export async function inspectTicket(scanned: string) {
   });
 }
 
+export async function setCheckInHalf(half: number) {
+  return attempt(async () => {
+    await requireSuperadmin();
+    await ops.setCheckInHalf(z.union([z.literal(1), z.literal(2)]).parse(half));
+    refresh();
+    return {};
+  });
+}
+
 export async function checkIn(scanned: string) {
   return attempt(async () => {
     const me = await requirePage("/check-in");
