@@ -11,7 +11,7 @@ const LABEL: Record<Ticket["status"], string> = {
   valid: "Ready to check in",
   already_checked_in: "Already checked in",
   revoked: "Revoked · do not admit",
-  waitlisted: "Waitlisted · do not admit",
+  waitlisted: "Waitlisted · may check in",
   invalid: "Unknown · do not admit",
 };
 // jsQR is CPU-bound; decoding a downscaled frame keeps phones responsive.
@@ -163,7 +163,7 @@ export function Scanner() {
               <p className="mt-1 font-mono text-[12.5px] text-[color:var(--bjork-text-muted)]">{ticket.registrationId}</p>
             )}
             <div className="mt-5 flex flex-wrap gap-2">
-              {ticket.status === "valid" && (
+              {(ticket.status === "valid" || ticket.status === "waitlisted") && (
                 <BlockButton disabled={busy} onClick={admit}>
                   <Check aria-hidden="true" />
                   Check in team

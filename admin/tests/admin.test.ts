@@ -171,7 +171,7 @@ describe("revocation and check-in", () => {
 });
 
 describe("waitlist", () => {
-  it("waitlists teams past the cap, refuses them at check-in and promotes after a revocation", async () => {
+  it("waitlists teams past the cap, still lets them check in, and promotes after a revocation", async () => {
     const active = (
       await db.execute(sql`SELECT count(*)::int AS n FROM teams WHERE status='registered'`)
     ).rows[0] as { n: number };
@@ -179,7 +179,12 @@ describe("waitlist", () => {
     for (let i = active.n; i <= ops.WAITLIST_CAP; i++) teams.push(await seedTeam());
     const last = teams.at(-1)!, firstConfirmed = teams[0];
     expect((await ops.inspectTicket(last.token)).status).toBe("waitlisted");
-    await expect(ops.checkIn(last.token, superId)).rejects.toThrow("waitlist");
+    // Waitlisted teams may still check in at the door; the scanner warns but allows it.
+    const late = await seedTeam();
+    expect((await ops.inspectTicket(late.token)).status).toBe("waitlisted");
+    await ops.checkIn(late.token, superId);
+    expect((await ops.inspectTicket(late.token)).status).toBe("already_checked_in");
+    await ops.deleteTeam(late.publicId, superId);
     const waiting = await ops.listRegistrations("", "waitlisted");
     expect(waiting.map((r) => r.public_registration_id)).toEqual([last.publicId]);
     expect(waiting[0].members).toHaveLength(3);

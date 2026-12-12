@@ -196,7 +196,7 @@ export async function checkIn(token: string, actorId: string) {
     // One conditional UPDATE: concurrent scans cannot both admit the team.
     const row = (
       await tx.execute(
-        sql`UPDATE teams SET checked_in_at=now(),checked_in_by=${actorId} WHERE ticket_hash=${hash(token)} AND status<>'revoked' AND checked_in_at IS NULL AND NOT EXISTS (SELECT 1 FROM ${ranked} r WHERE r.id=teams.id AND r.waitlisted) RETURNING id`,
+        sql`UPDATE teams SET checked_in_at=now(),checked_in_by=${actorId} WHERE ticket_hash=${hash(token)} AND status<>'revoked' AND checked_in_at IS NULL RETURNING id`,
       )
     ).rows[0] as { id: string } | undefined;
     if (row)
@@ -212,9 +212,7 @@ export async function checkIn(token: string, actorId: string) {
       ? "This team is already checked in."
       : status === "revoked"
         ? "This ticket is revoked."
-        : status === "waitlisted"
-          ? `This team is on the waitlist (beyond the first ${WAITLIST_CAP} teams).`
-          : "Invalid ticket.",
+        : "Invalid ticket.",
   );
 }
 
