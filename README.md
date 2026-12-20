@@ -234,7 +234,6 @@ stateDiagram-v2
     Waitlisted --> CheckedIn: QR scanned, first half
     CheckedIn --> SecondHalf: QR scanned, second half
     SecondHalf --> Submitted: repo + live link
-    CheckedIn --> Submitted: repo + live link
     Submitted --> Scored: a judge from the balanced queue
     Scored --> [*]: leaderboard
     Confirmed --> Revoked
