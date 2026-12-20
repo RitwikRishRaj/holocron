@@ -142,7 +142,7 @@ export async function ticketSvg(team: Team) {
       : "#55ddf3";
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${TICKET_SIZE.width}" height="${TICKET_SIZE.height}" viewBox="0 0 ${TICKET_SIZE.width} ${TICKET_SIZE.height}" role="img" aria-labelledby="ticket-title ticket-description">
   <title id="ticket-title">HOL0CRON — ${xml(team.team_name)}</title>
-  <desc id="ticket-description">Team admission ticket. ${xml(team.public_registration_id)}. ${xml(status)}. 22 December 2026, Campus 25, Lecture Halls, KIIT University. ${team.members.map((m) => xml(m.full_name)).join(", ")}.</desc>
+  <desc id="ticket-description">Team admission ticket. ${xml(team.public_registration_id)}. ${xml(status)}. 12 December 2026, Campus 25, Lecture Halls, KIIT University. ${team.members.map((m) => xml(m.full_name)).join(", ")}.</desc>
   <defs>
     <linearGradient id="panel" x2="1" y2="1"><stop stop-color="#373b45"/><stop offset=".5" stop-color="#252d39"/><stop offset="1" stop-color="#131c28"/></linearGradient>
     <linearGradient id="curl" x2=".6" y2="1"><stop stop-color="#fff1c3"/><stop offset=".32" stop-color="#dfbf73"/><stop offset=".6" stop-color="#93703a"/><stop offset="1" stop-color="#d2aa59"/></linearGradient>
@@ -165,7 +165,7 @@ export async function ticketSvg(team: Team) {
   ${teamTitle}
   ${text(team.public_registration_id, 560, 268, 13, "#e5bd65")}
   ${text("EVENT DATE", 560, 304, 9, "#b5bdcb")}
-  ${text("22", 558, 351, 43, "#e5bd65")}
+  ${text("12", 558, 351, 43, "#e5bd65")}
   ${text("DECEMBER", 626, 328, 14)}
   ${text("2026", 626, 350, 14, "#b5bdcb")}
   ${text("LOCATION", 820, 304, 9, "#b5bdcb")}

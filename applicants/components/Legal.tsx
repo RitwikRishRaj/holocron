@@ -34,7 +34,7 @@ export const TermsText = () => (
         </p>
         <h2>Confirmed event details</h2>
         <p>
-          22 December 2026 · Campus 25, Lecture Halls, KIIT University,
+          12 December 2026 · Campus 25, Lecture Halls, KIIT University,
           Bhubaneswar. Timing and any additional event rules will be
           communicated through official organizer channels. No prizes, fees,
           deadlines, or unconfirmed schedules are promised here.

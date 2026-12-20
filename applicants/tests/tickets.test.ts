@@ -34,9 +34,9 @@ describe("ticket rendering and security primitives", () => {
     const svg = await ticketSvg({ ...team, team_name: '<script> & "team"' });
     expect(svg).toContain("&lt;script&gt;");
     expect(svg).not.toContain("<script>");
-    expect(svg).toContain("22 December 2026");
+    expect(svg).toContain("12 December 2026");
     expect(svg).toContain('aria-label="DECEMBER"');
-    expect(svg).toContain('aria-label="22"');
+    expect(svg).toContain('aria-label="12"');
     for (const m of team.members) {
       expect(svg).toContain(m.full_name);
       expect(svg).not.toContain(m.email);

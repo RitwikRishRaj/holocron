@@ -80,7 +80,7 @@ export function HomeSections() {
           <dl>
             {[
               ["Event", "HOL0CRON"],
-              ["Date", "22 December 2026"],
+              ["Date", "12 December 2026"],
               ["Timing", process.env.EVENT_TIME_LABEL || "To be announced"],
               ["Location", "Campus 25, Lecture Halls · KIIT University"],
               ["Eligibility", "KIIT undergraduates · Years 1 to 4"],

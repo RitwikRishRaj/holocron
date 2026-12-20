@@ -7,7 +7,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "HOL0CRON — The Forbidden Archive",
   description:
-    "Build what comes next. A product-building hackathon for the competitive programming ecosystem. 22 December 2026, KIIT University.",
+    "Build what comes next. A product-building hackathon for the competitive programming ecosystem. 12 December 2026, KIIT University.",
   robots: { index: true, follow: true },
 };
 export default function RootLayout({

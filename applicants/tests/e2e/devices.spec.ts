@@ -119,7 +119,7 @@ test("content, organizer branding and forms fit phone, tablet, landscape and des
     ).toBe(true);
     await expect(page.locator("#domains .domain")).toHaveCount(6);
     await page.locator("#brief").scrollIntoViewIfNeeded();
-    await expect(page.locator("#brief")).toContainText("22 December 2026");
+    await expect(page.locator("#brief")).toContainText("12 December 2026");
     await expect(page.locator("#brief")).toContainText(
       "Exactly 3 eligible participants",
     );

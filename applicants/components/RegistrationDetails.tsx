@@ -161,7 +161,7 @@ export function RegistrationDetails({ id }: { id: string }) {
           )}
           <section id="registration-details">
             <h2>{team.team_name}</h2>
-            <p>22 December 2026 · Campus 25, Lecture Halls, KIIT University</p>
+            <p>12 December 2026 · Campus 25, Lecture Halls, KIIT University</p>
             <div className="details-grid">
               {team.members.map((m) => (
                 <article className="review-card" key={m.roll_number}>

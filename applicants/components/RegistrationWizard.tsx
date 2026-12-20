@@ -641,7 +641,7 @@ export function RegistrationWizard({
               ))}
               <div className="review-card">
                 <p>
-                  22 December 2026
+                  12 December 2026
                   <br />
                   Campus 25, Lecture Halls, KIIT University
                 </p>

@@ -52,7 +52,7 @@ More detail: [database](docs/DATABASE.md), [API](docs/API.md), [tickets](docs/TI
 
 ## Event facts and outstanding configuration
 
-22 December 2026; Campus 25, Lecture Halls, KIIT University, Bhubaneswar. KIIT undergraduate years 1–4; exactly three members. Hours, fees, prizes, deadlines, sponsors, and contact addresses are not invented. Timing is controlled by `EVENT_TIME_LABEL`. Organizer names are rendered as text rather than inaccurate logo substitutes. Official logo assets and approved contact details remain organizer inputs.
+12 December 2026; Campus 25, Lecture Halls, KIIT University, Bhubaneswar. KIIT undergraduate years 1–4; exactly three members. Hours, fees, prizes, deadlines, sponsors, and contact addresses are not invented. Timing is controlled by `EVENT_TIME_LABEL`. Organizer names are rendered as text rather than inaccurate logo substitutes. Official logo assets and approved contact details remain organizer inputs.
 
 The preloader uses the user-supplied recording of the Dribbble animation, inspected locally and trimmed to the cockpit approach with a glass-mask zoom into the live landing page. Its optimized media is self-hosted in `public/media`. The landing-page emblem and ticket geometry are original; the ticket reference remains based on the supplied creative description.
 

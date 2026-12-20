@@ -1,6 +1,6 @@
 export const event = {
   name: "HOL0CRON",
-  date: "22 December 2026",
+  date: "12 December 2026",
   venue: "Campus 25, Lecture Halls, KIIT University",
   city: "Bhubaneswar",
   termsVersion: "2026-12-v2",

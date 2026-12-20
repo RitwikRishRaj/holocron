@@ -47,7 +47,7 @@ test("clean hero retains scrollable event sections and registration access", asy
   await page.locator("#mission").scrollIntoViewIfNeeded();
   await expect(page.locator("#mission")).toBeVisible();
   await expect(page.locator("#domains .domain")).toHaveCount(6);
-  await expect(page.locator("#brief")).toContainText("22 December 2026");
+  await expect(page.locator("#brief")).toContainText("12 December 2026");
   await page.locator('#brief a[href="/register"]').click();
   await expect(page).toHaveURL(/\/register/);
   await expect(page.locator("input").first()).toBeVisible();
