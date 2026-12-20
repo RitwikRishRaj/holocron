@@ -13,6 +13,8 @@ This repository is everything that ran it: sign-ups, tickets, check-in at the do
 
 **184 teams · 552 students registered · 62 teams checked in · 48 projects submitted**
 
+[**Visit the site →**](https://holocron-az.vercel.app/)
+
 <br />
 
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
